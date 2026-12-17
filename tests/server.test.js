@@ -16,7 +16,7 @@ const data = {
       {"id":"3","label":"3","text":"Câu 3","options":{"A":"1","B":"2"},"key":"A","explain":"e"},
       {"id":"4","label":"4","text":"Câu 4","options":{"A":"1","B":"2"},"key":"A","explain":"e"},
       {"id":"5","label":"5","text":"Câu 5","options":{"A":"1","B":"2"},"key":"A","explain":"e"},
-      {"id":"6","label":"6","text":"CÂU 6 TRONG GÓI THUÊ BAO","options":{"A":"1","B":"2"},"key":"B","explain":"e"}
+      {"id":"6","label":"6","text":"CÂU 6 CHỈ MỞ KHI TÀI KHOẢN CÓ GÓI","options":{"A":"1","B":"2"},"key":"B","explain":"e"}
     ]
   }],
   "tf_questions": [],
@@ -25,8 +25,8 @@ const data = {
 </script></body></html>`;
 
 async function startTestServer() {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-sub-srv-'));
-  const publicDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-sub-pub-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-acc-srv-'));
+  const publicDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-acc-pub-'));
   await fs.writeFile(path.join(publicDir, 'index.html'), '<!doctype html><html><body>OK</body></html>', 'utf8');
 
   const { server, store } = await createAppServer({ dataDir, publicDir });
@@ -44,108 +44,111 @@ async function startTestServer() {
   };
 }
 
-test('HTTP server enforces 15k Class vs 30k Class+Extra 2-month plans with no individual file sales', async () => {
+test('HTTP server authenticates Admin & Student accounts and activates student account upon plan purchase approval', async () => {
   const ctx = await startTestServer();
   try {
-    // Create 1 class file and 1 extra material file for Grade 11
-    const rClass = await fetch(`${ctx.baseUrl}/api/admin/decks`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-admin-key': 'tet2027' },
-      body: JSON.stringify({
-        filename: 'tin11-class.html',
-        htmlContent: FULL_QUIZ_HTML,
-        grade: 'Lớp 11',
-        category: 'class',
-        previewLimit: 5
+    // 1. Admin logs in via unified /api/auth/login with admin / admin2027
+    const admLogin = await (
+      await fetch(`${ctx.baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'admin', password: 'admin2027' })
       })
-    });
-    assert.equal(rClass.status, 201);
-    const classDeck = (await rClass.json()).deck;
+    ).json();
+    assert.equal(admLogin.ok, true);
+    assert.equal(admLogin.user.role, 'admin');
+    const adminHeaders = {
+      'content-type': 'application/json',
+      authorization: `Bearer ${admLogin.authToken}`
+    };
 
-    const rExtra = await fetch(`${ctx.baseUrl}/api/admin/decks`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-admin-key': 'tet2027' },
-      body: JSON.stringify({
-        filename: 'tin11-extra.html',
-        htmlContent: FULL_QUIZ_HTML,
-        grade: 'Lớp 11',
-        category: 'extra',
-        previewLimit: 5
-      })
-    });
-    assert.equal(rExtra.status, 201);
-    const extraDeck = (await rExtra.json()).deck;
+    // 2. Admin uploads 1 class file and 1 extra file
+    const classDeck = (
+      await (
+        await fetch(`${ctx.baseUrl}/api/admin/decks`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({ filename: 'class11.html', htmlContent: FULL_QUIZ_HTML, grade: 'Lớp 11', category: 'class' })
+        })
+      ).json()
+    ).deck;
 
-    // Preview strips 6th question on both class and extra files
-    const prevHtml = await (await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/preview`)).text();
-    assert.ok(prevHtml.includes('Câu 5'));
-    assert.ok(!prevHtml.includes('CÂU 6 TRONG GÓI THUÊ BAO'));
+    const extraDeck = (
+      await (
+        await fetch(`${ctx.baseUrl}/api/admin/decks`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({ filename: 'extra11.html', htmlContent: FULL_QUIZ_HTML, grade: 'Lớp 11', category: 'extra' })
+        })
+      ).json()
+    ).deck;
 
-    // Unsubscribed download blocked
-    assert.equal((await fetch(`${ctx.baseUrl}/api/decks/${classDeck.id}/download`)).status, 403);
-
-    // Order 15k plan for Lớp 11 -> approve -> activate
-    const ord15 = await (
-      await fetch(`${ctx.baseUrl}/api/orders`, {
+    // 3. Student registers a new account via /api/auth/register
+    const stuReg = await (
+      await fetch(`${ctx.baseUrl}/api/auth/register`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          planId: 'plan_15k',
-          grade: 'Lớp 11',
-          buyerName: 'Bảo Ngọc',
-          buyerContact: '0909111222'
+          username: 'ngocanh11',
+          password: '123456',
+          displayName: 'Ngọc Ánh',
+          defaultGrade: 'Lớp 11'
         })
       })
     ).json();
-    assert.equal(ord15.order.amount, 15000);
+    assert.equal(stuReg.ok, true);
+    const stuToken = stuReg.authToken;
 
-    const app15 = await (
-      await fetch(`${ctx.baseUrl}/api/admin/orders/${ord15.order.id}/approve`, {
-        method: 'POST',
-        headers: { 'x-admin-key': 'tet2027' }
+    // Non-admin user blocked from /api/admin/dashboard (403/401)
+    const stuTryAdmin = await fetch(`${ctx.baseUrl}/api/admin/dashboard`, {
+      headers: { authorization: `Bearer ${stuToken}` }
+    });
+    assert.equal(stuTryAdmin.status, 401);
+
+    // Before buying plan: preview strips question 6, full returns 403
+    const prevText = await (await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/preview?token=${encodeURIComponent(stuToken)}`)).text();
+    assert.ok(!prevText.includes('CÂU 6 CHỈ MỞ KHI TÀI KHOẢN CÓ GÓI'));
+    assert.equal((await fetch(`${ctx.baseUrl}/api/decks/${classDeck.id}/full?token=${encodeURIComponent(stuToken)}`)).status, 403);
+
+    // 4. Student places order for 30k Plan (logged in!)
+    const ordRes = await fetch(`${ctx.baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${stuToken}`
+      },
+      body: JSON.stringify({
+        planId: 'plan_30k',
+        grade: 'Lớp 11',
+        buyerContact: '0988111222'
+      })
+    });
+    assert.equal(ordRes.status, 201);
+    const { order } = await ordRes.json();
+    assert.equal(order.userId, stuReg.user.id);
+    assert.equal(order.amount, 30000);
+
+    // 5. Admin approves order -> Student account is IMMEDIATELY active without needing any code!
+    const approveRes = await fetch(`${ctx.baseUrl}/api/admin/orders/${order.id}/approve`, {
+      method: 'POST',
+      headers: adminHeaders
+    });
+    assert.equal(approveRes.status, 200);
+
+    // Check /api/auth/me shows active 2-month plan on student's account
+    const me = await (
+      await fetch(`${ctx.baseUrl}/api/auth/me`, {
+        headers: { authorization: `Bearer ${stuToken}` }
       })
     ).json();
+    assert.equal(me.ok, true);
+    assert.equal(me.user.activeSubscriptions.length, 1);
+    assert.equal(me.user.activeSubscriptions[0].planId, 'plan_30k');
 
-    const act15 = await (
-      await fetch(`${ctx.baseUrl}/api/subscriptions/activate`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: app15.generatedCode })
-      })
-    ).json();
-    assert.equal(act15.ok, true);
-    assert.equal(act15.subscription.durationDays, 60);
-
-    // 15k token opens classDeck full & download, but gets 403 on extraDeck!
-    const classFull15 = await fetch(`${ctx.baseUrl}/api/decks/${classDeck.id}/full?token=${encodeURIComponent(act15.passToken)}`);
-    assert.equal(classFull15.status, 200);
-    assert.ok((await classFull15.text()).includes('CÂU 6 TRONG GÓI THUÊ BAO'));
-
-    const extraBlocked15 = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/full?token=${encodeURIComponent(act15.passToken)}`);
-    assert.equal(extraBlocked15.status, 403, '15k plan must not open Extra materials');
-
-    // Admin generates a 30k code directly -> activates -> opens BOTH classDeck and extraDeck!
-    const gen30 = await (
-      await fetch(`${ctx.baseUrl}/api/admin/subscriptions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-admin-key': 'tet2027' },
-        body: JSON.stringify({ planId: 'plan_30k', grade: 'Lớp 11', maxDevices: 3 })
-      })
-    ).json();
-    assert.equal(gen30.ok, true);
-
-    const act30 = await (
-      await fetch(`${ctx.baseUrl}/api/subscriptions/activate`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: gen30.entry.code })
-      })
-    ).json();
-    assert.equal(act30.ok, true);
-
-    const extraFull30 = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/download?token=${encodeURIComponent(act30.passToken)}`);
-    assert.equal(extraFull30.status, 200);
-    assert.match(extraFull30.headers.get('content-disposition') || '', /attachment/);
+    // Student downloads full Extra deck using their account authToken!
+    const dlExtra = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/download?token=${encodeURIComponent(stuToken)}`);
+    assert.equal(dlExtra.status, 200);
+    assert.ok((await dlExtra.text()).includes('CÂU 6 CHỈ MỞ KHI TÀI KHOẢN CÓ GÓI'));
   } finally {
     await ctx.close();
   }

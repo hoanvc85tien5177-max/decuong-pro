@@ -3,18 +3,38 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { analyzeQuizHtml } from './htmlParser.js';
 
-const SAFE_ID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+const SAFE_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
+const USERNAME_RE = /^[a-z0-9._@-]{3,32}$/;
 const TWO_MONTHS_DAYS = 60;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days login session
 
 function normalizeCode(raw = '') {
   return String(raw).trim().toUpperCase();
+}
+
+function normalizeUsername(raw = '') {
+  return String(raw).trim().toLowerCase();
 }
 
 function makeId(prefix = 'dk') {
   return `${prefix}_${crypto.randomBytes(5).toString('hex')}`;
 }
 
-function signSubscriptionToken(payloadObj, secret) {
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 32, { N: 4096, r: 8, p: 1 }).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash = '') {
+  const [salt, keyHex] = String(storedHash).split(':');
+  if (!salt || !keyHex) return false;
+  const derivedHex = crypto.scryptSync(String(password), salt, 32, { N: 4096, r: 8, p: 1 }).toString('hex');
+  const bufA = Buffer.from(keyHex, 'hex');
+  const bufB = Buffer.from(derivedHex, 'hex');
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+function signToken(payloadObj, secret) {
   const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
@@ -67,6 +87,30 @@ export function getPlanInfo(planId, settings = {}) {
   };
 }
 
+function sanitizeUser(user, nowMs = Date.now()) {
+  const subs = Array.isArray(user.subscriptions) ? user.subscriptions : [];
+  const activeSubscriptions = subs
+    .filter((s) => {
+      const exp = Date.parse(s.expiresAt || '');
+      return exp && nowMs < exp;
+    })
+    .map((s) => ({
+      ...s,
+      remainingDays: Math.max(1, Math.ceil((Date.parse(s.expiresAt) - nowMs) / (24 * 60 * 60 * 1000)))
+    }))
+    .sort((a, b) => Number(Boolean(b.includesExtra)) - Number(Boolean(a.includesExtra)));
+
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role === 'admin' ? 'admin' : 'user',
+    defaultGrade: user.defaultGrade || 'Lớp 11',
+    activeSubscriptions,
+    createdAt: user.createdAt
+  };
+}
+
 export function createStore(dataDir) {
   const uploadsDir = path.join(dataDir, 'uploads');
   const dbPath = path.join(dataDir, 'db.json');
@@ -79,10 +123,11 @@ export function createStore(dataDir) {
   }
 
   function defaultDb() {
+    const defaultAdminPass = process.env.ADMIN_PASSWORD || 'admin2027';
     return {
       settings: {
         shopName: 'ĐềCươngPro',
-        shopTagline: 'Thư viện đề cương & tài liệu tương tác theo khối lớp',
+        shopTagline: 'Nền tảng đề cương & tài liệu tương tác theo khối lớp',
         planClassPrice: 15000,
         planExtraPrice: 30000,
         planDurationMonths: 2,
@@ -93,9 +138,21 @@ export function createStore(dataDir) {
         accountName: 'CHU SHOP DE CUONG PRO',
         zaloUrl: 'https://zalo.me/0900000000',
         messengerUrl: 'https://m.me/decuongpro',
-        adminPassword: process.env.ADMIN_PASSWORD || 'tet2027',
+        adminPassword: defaultAdminPass,
         hmacSecret: crypto.randomBytes(32).toString('hex')
       },
+      users: [
+        {
+          id: makeId('usr'),
+          username: 'admin',
+          displayName: 'Quản Trị Viên (Admin)',
+          role: 'admin',
+          defaultGrade: 'Lớp 11',
+          passwordHash: hashPassword(defaultAdminPass),
+          subscriptions: [],
+          createdAt: new Date().toISOString()
+        }
+      ],
       decks: [],
       subscriptionCodes: [],
       orders: [],
@@ -110,6 +167,21 @@ export function createStore(dataDir) {
     db.settings.planExtraPrice = Number(db.settings.planExtraPrice ?? 30000);
     db.settings.planDurationMonths = Number(db.settings.planDurationMonths ?? 2);
     db.settings.planDurationDays = Number(db.settings.planDurationDays ?? TWO_MONTHS_DAYS);
+
+    db.users = Array.isArray(db.users) ? db.users : [];
+    if (!db.users.some((u) => u.role === 'admin')) {
+      db.users.unshift({
+        id: makeId('usr'),
+        username: 'admin',
+        displayName: 'Quản Trị Viên (Admin)',
+        role: 'admin',
+        defaultGrade: 'Lớp 11',
+        passwordHash: hashPassword(db.settings.adminPassword || 'admin2027'),
+        subscriptions: [],
+        createdAt: new Date().toISOString()
+      });
+    }
+
     db.decks = Array.isArray(db.decks)
       ? db.decks.map((d) => {
           const { price, originalPrice, unlockCodes, ...clean } = d;
@@ -148,17 +220,49 @@ export function createStore(dataDir) {
     }
   }
 
-  function evaluateDeckAccess(deck, tokenPayload) {
-    if (!deck || !tokenPayload) return false;
+  function evaluateDeckAccess(deck, subLike) {
+    if (!deck || !subLike) return false;
     const isExtra = deck.category === 'extra';
-    if (isExtra && !tokenPayload.includesExtra) {
+    if (isExtra && !subLike.includesExtra) {
       return false;
     }
-    if (tokenPayload.grade === 'ALL') return true;
+    if (subLike.grade === 'ALL') return true;
     if (isExtra && (deck.grade === 'Chung' || deck.grade === 'THPT')) {
       return true;
     }
-    return tokenPayload.grade === deck.grade;
+    return subLike.grade === deck.grade;
+  }
+
+  function attachPlanToUserRecord(user, plan, grade, { nowMs = Date.now(), source = 'direct' } = {}) {
+    user.subscriptions = Array.isArray(user.subscriptions) ? user.subscriptions : [];
+    const activatedAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + plan.durationDays * 24 * 60 * 60 * 1000).toISOString();
+    const subEntry = {
+      id: makeId('usub'),
+      planId: plan.planId,
+      planName: plan.name,
+      grade: grade || user.defaultGrade || 'Lớp 11',
+      includesExtra: Boolean(plan.includesExtra),
+      durationDays: plan.durationDays,
+      activatedAt,
+      expiresAt,
+      source
+    };
+    user.subscriptions.unshift(subEntry);
+    return subEntry;
+  }
+
+  function issueUserSessionToken(user, secret, nowMs = Date.now()) {
+    return signToken(
+      {
+        kind: 'user_session',
+        userId: user.id,
+        role: user.role,
+        iat: nowMs,
+        exp: nowMs + SESSION_TTL_MS
+      },
+      secret
+    );
   }
 
   return {
@@ -167,6 +271,122 @@ export function createStore(dataDir) {
       await readDb();
     },
 
+    // --- USER & ADMIN AUTHENTICATION ---
+    async registerUser(input = {}) {
+      return withLock(async () => {
+        const username = normalizeUsername(input.username);
+        if (!USERNAME_RE.test(username)) {
+          throw new Error('Tên đăng nhập cần từ 3–32 ký tự (chữ thường, số, dấu chấm hoặc gạch dưới)');
+        }
+        const password = String(input.password || '');
+        if (password.length < 4) {
+          throw new Error('Mật khẩu cần ít nhất 4 ký tự');
+        }
+        const displayName = String(input.displayName || username).trim();
+        const defaultGrade = ['Lớp 10', 'Lớp 11', 'Lớp 12'].includes(input.defaultGrade)
+          ? input.defaultGrade
+          : 'Lớp 11';
+
+        const db = await readDb();
+        if (db.users.some((u) => u.username === username)) {
+          throw new Error('Tên đăng nhập này đã được sử dụng, vui lòng chọn tên khác');
+        }
+
+        const newUser = {
+          id: makeId('usr'),
+          username,
+          displayName,
+          role: 'user',
+          defaultGrade,
+          passwordHash: hashPassword(password),
+          subscriptions: [],
+          createdAt: new Date().toISOString()
+        };
+
+        db.users.push(newUser);
+        await writeDb(db);
+
+        return {
+          ok: true,
+          authToken: issueUserSessionToken(newUser, db.settings.hmacSecret),
+          user: sanitizeUser(newUser)
+        };
+      });
+    },
+
+    async loginUser(rawUsername, rawPassword) {
+      const username = normalizeUsername(rawUsername);
+      const password = String(rawPassword || '');
+      if (!username || !password) {
+        return { ok: false, error: 'Vui lòng nhập tên đăng nhập và mật khẩu' };
+      }
+
+      const db = await readDb();
+      const user = db.users.find((u) => u.username === username);
+      if (!user || !verifyPassword(password, user.passwordHash)) {
+        return { ok: false, error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác' };
+      }
+
+      return {
+        ok: true,
+        authToken: issueUserSessionToken(user, db.settings.hmacSecret),
+        user: sanitizeUser(user)
+      };
+    },
+
+    async getUserByToken(authToken, { nowMs = Date.now() } = {}) {
+      if (!authToken) return null;
+      const db = await readDb();
+      const payload = verifySignedPayload(authToken, db.settings.hmacSecret);
+      if (!payload || payload.kind !== 'user_session') return null;
+      if (!payload.exp || nowMs >= payload.exp) return null;
+
+      const user = db.users.find((u) => u.id === payload.userId);
+      if (!user) return null;
+      return sanitizeUser(user, nowMs);
+    },
+
+    async listUserOrders(userId) {
+      if (!userId) return [];
+      const db = await readDb();
+      return db.orders.filter((o) => o.userId === userId);
+    },
+
+    async grantPlanToUser(userId, options = {}) {
+      if (!SAFE_ID_RE.test(String(userId))) return null;
+      return withLock(async () => {
+        const db = await readDb();
+        const user = db.users.find((u) => u.id === userId);
+        if (!user) return null;
+
+        const plan = getPlanInfo(options.planId, db.settings);
+        const grade = String(options.grade || user.defaultGrade || 'Lớp 11').trim();
+        const nowMs = options.nowMs ?? Date.now();
+        const sub = attachPlanToUserRecord(user, plan, grade, {
+          nowMs,
+          source: options.source || 'admin_grant'
+        });
+
+        await writeDb(db);
+        return { user: sanitizeUser(user, nowMs), subscription: sub };
+      });
+    },
+
+    async revokeUserSubscription(userId, subId) {
+      if (!SAFE_ID_RE.test(String(userId)) || !SAFE_ID_RE.test(String(subId))) return false;
+      return withLock(async () => {
+        const db = await readDb();
+        const user = db.users.find((u) => u.id === userId);
+        if (!user || !Array.isArray(user.subscriptions)) return false;
+        const before = user.subscriptions.length;
+        user.subscriptions = user.subscriptions.filter((s) => s.id !== subId);
+        if (user.subscriptions.length === before) return false;
+        await writeDb(db);
+        return true;
+      });
+    },
+
+    // --- DECKS ---
     async listPublicDecks() {
       const db = await readDb();
       return db.decks
@@ -291,6 +511,7 @@ export function createStore(dataDir) {
       }
     },
 
+    // --- GIFT / PROMO SUBSCRIPTION CODES ---
     async createSubscriptionCode(options = {}) {
       return withLock(async () => {
         const db = await readDb();
@@ -336,7 +557,7 @@ export function createStore(dataDir) {
       });
     },
 
-    async activateSubscription(rawCode, { nowMs = Date.now() } = {}) {
+    async activateSubscription(rawCode, { userId = null, nowMs = Date.now() } = {}) {
       return withLock(async () => {
         const code = normalizeCode(rawCode);
         if (!code) {
@@ -353,33 +574,52 @@ export function createStore(dataDir) {
         }
 
         if (entry.maxDevices !== null && entry.usedDevices >= entry.maxDevices) {
-          return { valid: false, reason: 'Mã gói này đã kích hoạt đủ số thiết bị cho phép' };
+          return { valid: false, reason: 'Mã gói này đã được sử dụng hết số lượt cho phép' };
         }
 
         if (!entry.activatedAt || !entry.expiresAt) {
           entry.activatedAt = new Date(nowMs).toISOString();
           entry.expiresAt = new Date(nowMs + entry.durationDays * 24 * 60 * 60 * 1000).toISOString();
         }
-
         entry.usedDevices = (entry.usedDevices || 0) + 1;
+
+        // If user is logged in, bind permanently to their User Account!
+        let updatedUser = null;
+        if (userId) {
+          const user = db.users.find((u) => u.id === userId);
+          if (user) {
+            const plan = getPlanInfo(entry.planId, db.settings);
+            plan.durationDays = entry.durationDays;
+            attachPlanToUserRecord(user, plan, entry.grade, {
+              nowMs,
+              source: `code_${entry.code}`
+            });
+            updatedUser = sanitizeUser(user, nowMs);
+          }
+        }
+
         await writeDb(db);
 
         const expMs = Date.parse(entry.expiresAt);
-        const tokenPayload = {
-          subCode: entry.code,
-          planId: entry.planId,
-          planName: entry.planName,
-          grade: entry.grade,
-          includesExtra: Boolean(entry.includesExtra),
-          durationDays: entry.durationDays,
-          iat: nowMs,
-          exp: expMs
-        };
+        const passToken = signToken(
+          {
+            kind: 'sub_pass',
+            subCode: entry.code,
+            planId: entry.planId,
+            planName: entry.planName,
+            grade: entry.grade,
+            includesExtra: Boolean(entry.includesExtra),
+            durationDays: entry.durationDays,
+            iat: nowMs,
+            exp: expMs
+          },
+          db.settings.hmacSecret
+        );
 
-        const passToken = signSubscriptionToken(tokenPayload, db.settings.hmacSecret);
         return {
           valid: true,
           passToken,
+          user: updatedUser,
           subscription: {
             code: entry.code,
             planId: entry.planId,
@@ -394,32 +634,8 @@ export function createStore(dataDir) {
       });
     },
 
-    async inspectPassToken(passToken, { nowMs = Date.now() } = {}) {
-      const db = await readDb();
-      const payload = verifySignedPayload(passToken, db.settings.hmacSecret);
-      if (!payload) return { active: false };
-      if (!payload.exp || nowMs >= payload.exp) {
-        return { active: false, expired: true };
-      }
-      // Verify code was not revoked by Admin
-      if (payload.subCode) {
-        const exists = db.subscriptionCodes.some((c) => c.code === payload.subCode);
-        if (!exists) return { active: false, revoked: true };
-      }
-      const remainingDays = Math.max(1, Math.ceil((payload.exp - nowMs) / (24 * 60 * 60 * 1000)));
-      return {
-        active: true,
-        planId: payload.planId,
-        planName: payload.planName,
-        grade: payload.grade,
-        includesExtra: Boolean(payload.includesExtra),
-        expiresAt: new Date(payload.exp).toISOString(),
-        remainingDays
-      };
-    },
-
-    async canAccessDeck(deckOrId, passToken, { nowMs = Date.now() } = {}) {
-      if (!passToken) return false;
+    async canAccessDeck(deckOrId, token, { nowMs = Date.now() } = {}) {
+      if (!token) return false;
       const db = await readDb();
       const deck =
         typeof deckOrId === 'string'
@@ -427,37 +643,66 @@ export function createStore(dataDir) {
           : deckOrId;
       if (!deck) return false;
 
-      const payload = verifySignedPayload(passToken, db.settings.hmacSecret);
+      const payload = verifySignedPayload(token, db.settings.hmacSecret);
       if (!payload || !payload.exp || nowMs >= payload.exp) return false;
+
+      // Primary path: Authenticated User / Admin Account session token
+      if (payload.kind === 'user_session') {
+        const user = db.users.find((u) => u.id === payload.userId);
+        if (!user) return false;
+        if (user.role === 'admin') return true;
+
+        const subs = Array.isArray(user.subscriptions) ? user.subscriptions : [];
+        return subs.some((s) => {
+          const exp = Date.parse(s.expiresAt || '');
+          if (!exp || nowMs >= exp) return false;
+          return evaluateDeckAccess(deck, s);
+        });
+      }
+
+      // Secondary path: Direct subscription pass token
       if (payload.subCode && !db.subscriptionCodes.some((c) => c.code === payload.subCode)) {
         return false;
       }
       return evaluateDeckAccess(deck, payload);
     },
 
+    // --- ORDERS (BUY PLAN -> ACTIVATE ACCOUNT DIRECTLY) ---
     async createOrder(input) {
       return withLock(async () => {
         const db = await readDb();
         const plan = getPlanInfo(input?.planId, db.settings);
         const grade = String(input?.grade || 'Lớp 11').trim();
-        const buyerName = String(input?.buyerName || '').trim();
+
+        let linkedUser = null;
+        if (input?.userId) {
+          linkedUser = db.users.find((u) => u.id === input.userId) || null;
+        }
+
+        const buyerName = String(input?.buyerName || linkedUser?.displayName || linkedUser?.username || '').trim();
         const buyerContact = String(input?.buyerContact || '').trim();
-        if (!buyerName || !buyerContact) {
-          throw new Error('Vui lòng nhập Họ tên và Zalo/SĐT để nhận mã kích hoạt gói');
+        if (!buyerName) {
+          throw new Error('Vui lòng đăng nhập tài khoản hoặc nhập họ tên');
+        }
+        if (!buyerContact && !linkedUser) {
+          throw new Error('Vui lòng nhập số Zalo/SĐT liên hệ');
         }
 
         const order = {
           id: makeId('ord'),
+          userId: linkedUser ? linkedUser.id : null,
+          username: linkedUser ? linkedUser.username : null,
           planId: plan.planId,
           planTitle: `${plan.name} (${grade}) • ${plan.durationMonths} tháng`,
           grade,
           includesExtra: plan.includesExtra,
           durationDays: plan.durationDays,
           buyerName,
-          buyerContact,
+          buyerContact: buyerContact || (linkedUser ? `@${linkedUser.username}` : ''),
           transferNote: String(input?.transferNote || '').trim(),
           amount: plan.price,
           status: 'pending',
+          accountActivated: false,
           generatedCode: null,
           createdAt: new Date().toISOString()
         };
@@ -468,67 +713,63 @@ export function createStore(dataDir) {
       });
     },
 
-    async approveOrder(orderId) {
+    async approveOrder(orderId, { nowMs = Date.now() } = {}) {
       if (!SAFE_ID_RE.test(String(orderId))) return null;
       return withLock(async () => {
         const db = await readDb();
         const order = db.orders.find((o) => o.id === orderId);
         if (!order) return null;
-        if (order.status === 'approved' && order.generatedCode) {
-          return { order, generatedCode: order.generatedCode };
+        if (order.status === 'approved') {
+          return {
+            order,
+            accountActivated: Boolean(order.accountActivated),
+            generatedCode: order.generatedCode
+          };
         }
 
         const plan = getPlanInfo(order.planId, db.settings);
-        const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
-        const generatedCode = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        let accountActivated = false;
 
-        db.subscriptionCodes.unshift({
-          id: makeId('sub'),
-          code: generatedCode,
-          planId: plan.planId,
-          planName: plan.name,
-          grade: order.grade || 'Lớp 11',
-          includesExtra: plan.includesExtra,
-          durationDays: plan.durationDays,
-          maxDevices: 3,
-          usedDevices: 0,
-          activatedAt: null,
-          expiresAt: null,
-          note: `Đơn #${order.id.slice(-5).toUpperCase()} - ${order.buyerName}`,
-          createdAt: new Date().toISOString()
-        });
-
-        order.status = 'approved';
-        order.generatedCode = generatedCode;
-        order.approvedAt = new Date().toISOString();
-        await writeDb(db);
-        return { order, generatedCode };
-      });
-    },
-
-    async createCustomRequest(input) {
-      return withLock(async () => {
-        const name = String(input?.name || '').trim();
-        const contact = String(input?.contact || '').trim();
-        const subject = String(input?.subject || '').trim();
-        if (!name || !contact || !subject) {
-          throw new Error('Vui lòng điền Họ tên, Zalo/SĐT và Môn học');
+        // Direct Account Activation!
+        if (order.userId) {
+          const user = db.users.find((u) => u.id === order.userId);
+          if (user) {
+            attachPlanToUserRecord(user, plan, order.grade || 'Lớp 11', {
+              nowMs,
+              source: `order_${order.id}`
+            });
+            accountActivated = true;
+          }
         }
 
-        const db = await readDb();
-        const reqItem = {
-          id: makeId('req'),
-          name,
-          contact,
-          subject,
-          questionCount: Math.max(1, Number(input?.questionCount || 50)),
-          note: String(input?.note || '').trim(),
-          status: 'new',
-          createdAt: new Date().toISOString()
-        };
-        db.customRequests.unshift(reqItem);
+        // Also issue a backup code in case needed
+        const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
+        const generatedCode = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        if (!accountActivated) {
+          db.subscriptionCodes.unshift({
+            id: makeId('sub'),
+            code: generatedCode,
+            planId: plan.planId,
+            planName: plan.name,
+            grade: order.grade || 'Lớp 11',
+            includesExtra: plan.includesExtra,
+            durationDays: plan.durationDays,
+            maxDevices: 3,
+            usedDevices: 0,
+            activatedAt: null,
+            expiresAt: null,
+            note: `Đơn #${order.id.slice(-5).toUpperCase()} - ${order.buyerName}`,
+            createdAt: new Date(nowMs).toISOString()
+          });
+        }
+
+        order.status = 'approved';
+        order.accountActivated = accountActivated;
+        order.generatedCode = generatedCode;
+        order.approvedAt = new Date(nowMs).toISOString();
         await writeDb(db);
-        return reqItem;
+
+        return { order, accountActivated, generatedCode };
       });
     },
 
@@ -540,30 +781,34 @@ export function createStore(dataDir) {
 
     async getAdminDashboard() {
       const db = await readDb();
+      const nowMs = Date.now();
       const approvedOrdersList = db.orders.filter((o) => o.status === 'approved');
       const totalRevenue = approvedOrdersList.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
       const pendingOrders = db.orders.filter((o) => o.status === 'pending').length;
       const totalViews = db.decks.reduce((sum, d) => sum + (d.views || 0), 0);
       const totalDownloads = db.decks.reduce((sum, d) => sum + (d.downloads || 0), 0);
-      const { hmacSecret, ...safeSettings } = db.settings;
+      const sanitizedUsers = db.users.map((u) => sanitizeUser(u, nowMs));
+      const subscribedUsers = sanitizedUsers.filter((u) => u.role !== 'admin' && u.activeSubscriptions.length > 0).length;
+      const { hmacSecret, adminPassword, ...safeSettings } = db.settings;
 
       return {
         stats: {
           totalDecks: db.decks.length,
           classDecks: db.decks.filter((d) => d.category !== 'extra').length,
           extraDecks: db.decks.filter((d) => d.category === 'extra').length,
+          totalUsers: sanitizedUsers.filter((u) => u.role !== 'admin').length,
+          subscribedUsers,
           totalRevenue,
           approvedOrders: approvedOrdersList.length,
           pendingOrders,
-          activeCodes: db.subscriptionCodes.length,
           totalViews,
           totalDownloads
         },
         settings: safeSettings,
+        users: sanitizedUsers,
         decks: db.decks.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         subscriptionCodes: db.subscriptionCodes,
-        orders: db.orders,
-        customRequests: db.customRequests
+        orders: db.orders
       };
     },
 
@@ -591,26 +836,39 @@ export function createStore(dataDir) {
               db.settings[key] = Math.max(1, Math.round(Number(patch[key])));
             } else if (key === 'adminPassword') {
               const trimmed = String(patch[key]).trim();
-              if (trimmed.length >= 4) db.settings[key] = trimmed;
+              if (trimmed.length >= 4) {
+                db.settings[key] = trimmed;
+                const adminUser = db.users.find((u) => u.role === 'admin');
+                if (adminUser) {
+                  adminUser.passwordHash = hashPassword(trimmed);
+                }
+              }
             } else {
               db.settings[key] = String(patch[key]).trim();
             }
           }
         }
         await writeDb(db);
-        const { hmacSecret, ...safeSettings } = db.settings;
+        const { hmacSecret, adminPassword, ...safeSettings } = db.settings;
         return safeSettings;
       });
     },
 
-    async verifyAdminKey(candidate = '') {
-      const db = await readDb();
-      const actual = String(db.settings.adminPassword || '');
-      const input = String(candidate || '');
-      if (!actual || !input) return false;
-      const a = Buffer.from(actual);
-      const b = Buffer.from(input);
-      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    async verifyAdminRequest({ bearerToken = '', legacyKey = '' } = {}) {
+      if (bearerToken) {
+        const user = await this.getUserByToken(bearerToken);
+        if (user && user.role === 'admin') return true;
+      }
+      if (legacyKey) {
+        const db = await readDb();
+        const actual = String(db.settings.adminPassword || '');
+        const input = String(legacyKey);
+        if (!actual || !input) return false;
+        const a = Buffer.from(actual);
+        const b = Buffer.from(input);
+        return a.length === b.length && crypto.timingSafeEqual(a, b);
+      }
+      return false;
     }
   };
 }

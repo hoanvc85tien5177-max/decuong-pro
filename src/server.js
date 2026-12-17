@@ -34,6 +34,14 @@ function sendHtml(res, status, html, extraHeaders = {}) {
   res.end(html);
 }
 
+function extractBearerToken(req) {
+  const auth = String(req.headers.authorization || '');
+  if (auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
+}
+
 async function readJsonBody(req) {
   const chunks = [];
   let total = 0;
@@ -63,10 +71,11 @@ export async function createAppServer({ dataDir, publicDir }) {
   const resolvedPublicDir = path.resolve(publicDir);
 
   async function requireAdmin(req, res) {
-    const key = req.headers['x-admin-key'] || '';
-    const ok = await store.verifyAdminKey(String(key));
+    const bearerToken = extractBearerToken(req);
+    const legacyKey = String(req.headers['x-admin-key'] || '');
+    const ok = await store.verifyAdminRequest({ bearerToken, legacyKey });
     if (!ok) {
-      sendJson(res, 401, { ok: false, error: 'Phiên quản trị không hợp lệ hoặc sai mật khẩu' });
+      sendJson(res, 401, { ok: false, error: 'Yêu cầu đăng nhập bằng Tài khoản Admin' });
       return false;
     }
     return true;
@@ -78,7 +87,7 @@ export async function createAppServer({ dataDir, publicDir }) {
       const pathname = decodeURIComponent(urlObj.pathname);
       const method = req.method || 'GET';
 
-      // --- PUBLIC API ---
+      // --- PUBLIC & AUTH API ---
       if (method === 'GET' && pathname === '/api/bootstrap') {
         const [decks, settings] = await Promise.all([
           store.listPublicDecks(),
@@ -87,29 +96,52 @@ export async function createAppServer({ dataDir, publicDir }) {
         return sendJson(res, 200, { ok: true, decks, settings });
       }
 
+      if (method === 'POST' && pathname === '/api/auth/register') {
+        const body = await readJsonBody(req);
+        const result = await store.registerUser(body);
+        return sendJson(res, 201, result);
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/login') {
+        const body = await readJsonBody(req);
+        const result = await store.loginUser(body.username, body.password);
+        if (!result.ok) {
+          return sendJson(res, 401, result);
+        }
+        return sendJson(res, 200, result);
+      }
+
+      if (method === 'GET' && pathname === '/api/auth/me') {
+        const token = extractBearerToken(req);
+        const user = await store.getUserByToken(token);
+        if (!user) {
+          return sendJson(res, 401, { ok: false, error: 'Phiên đăng nhập đã hết hạn' });
+        }
+        const myOrders = await store.listUserOrders(user.id);
+        return sendJson(res, 200, { ok: true, user, myOrders });
+      }
+
       if (method === 'POST' && pathname === '/api/subscriptions/activate') {
         const body = await readJsonBody(req);
-        const result = await store.activateSubscription(body.code);
+        const currentUser = await store.getUserByToken(extractBearerToken(req));
+        const result = await store.activateSubscription(body.code, {
+          userId: currentUser ? currentUser.id : null
+        });
         if (!result.valid) {
           return sendJson(res, 400, { ok: false, error: result.reason || 'Mã gói chưa chính xác' });
         }
         return sendJson(res, 200, {
           ok: true,
           passToken: result.passToken,
+          user: result.user,
           subscription: result.subscription
         });
-      }
-
-      if (method === 'GET' && pathname === '/api/subscriptions/status') {
-        const token = urlObj.searchParams.get('token') || '';
-        const info = await store.inspectPassToken(token);
-        return sendJson(res, 200, { ok: true, ...info });
       }
 
       const deckRoute = pathname.match(/^\/api\/decks\/([a-zA-Z0-9_-]+)\/(preview|full|download)$/);
       if (deckRoute && method === 'GET') {
         const [, deckId, action] = deckRoute;
-        const token = urlObj.searchParams.get('token') || '';
+        const token = urlObj.searchParams.get('token') || extractBearerToken(req) || '';
 
         const record = await store.getDeckHtml(deckId, {
           countView: action === 'preview' || action === 'full',
@@ -128,8 +160,8 @@ export async function createAppServer({ dataDir, publicDir }) {
           }
           const planHint =
             deck.category === 'extra'
-              ? 'Tài liệu ngoài • Mở bằng Gói 30.000đ (2 tháng)'
-              : `Mở bằng Gói ${deck.grade} • 15.000đ / 2 tháng`;
+              ? 'Tài liệu ngoài • Đăng ký Gói 30.000đ (2 tháng) để kích hoạt tài khoản'
+              : `Đăng ký Gói ${deck.grade} • 15.000đ / 2 tháng để kích hoạt tài khoản`;
           const sliced = buildPreviewHtml(html, {
             mcqLimit: deck.previewLimit || 5,
             tfLimit: 1,
@@ -142,8 +174,8 @@ export async function createAppServer({ dataDir, publicDir }) {
         if (!authorized) {
           const msg =
             deck.category === 'extra'
-              ? 'Tài liệu ngoài không bán lẻ — cần Gói Theo Lớp + Tài Liệu Ngoài (30.000đ / 2 tháng) còn hạn để mở.'
-              : `Tài liệu này thuộc ${deck.grade} — vui lòng đăng ký Gói Theo Lớp (15.000đ) hoặc Gói Đầy Đủ (30.000đ) còn hạn.`;
+              ? 'Tài liệu ngoài không bán lẻ — tài khoản của bạn cần kích hoạt Gói Theo Lớp + Tài Liệu Ngoài (30.000đ / 2 tháng).'
+              : `Tài khoản của bạn chưa kích hoạt Gói ${deck.grade} (15.000đ hoặc 30.000đ / 2 tháng).`;
           return sendJson(res, 403, { ok: false, error: msg });
         }
 
@@ -162,26 +194,15 @@ export async function createAppServer({ dataDir, publicDir }) {
 
       if (method === 'POST' && pathname === '/api/orders') {
         const body = await readJsonBody(req);
-        const order = await store.createOrder(body);
+        const currentUser = await store.getUserByToken(extractBearerToken(req));
+        const order = await store.createOrder({
+          ...body,
+          userId: currentUser ? currentUser.id : body.userId
+        });
         return sendJson(res, 201, { ok: true, order });
       }
 
-      if (method === 'POST' && pathname === '/api/custom-requests') {
-        const body = await readJsonBody(req);
-        const request = await store.createCustomRequest(body);
-        return sendJson(res, 201, { ok: true, request });
-      }
-
-      // --- ADMIN API ---
-      if (method === 'POST' && pathname === '/api/admin/login') {
-        const body = await readJsonBody(req);
-        const ok = await store.verifyAdminKey(String(body.password || ''));
-        if (!ok) {
-          return sendJson(res, 401, { ok: false, error: 'Mật khẩu quản trị chưa chính xác' });
-        }
-        return sendJson(res, 200, { ok: true });
-      }
-
+      // --- ADMIN PROTECTED API ---
       if (pathname.startsWith('/api/admin/')) {
         if (!(await requireAdmin(req, res))) return;
 
@@ -216,6 +237,21 @@ export async function createAppServer({ dataDir, publicDir }) {
             if (!removed) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu' });
             return sendJson(res, 200, { ok: true });
           }
+        }
+
+        const userGrantMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_-]+)\/grant$/);
+        if (userGrantMatch && method === 'POST') {
+          const body = await readJsonBody(req);
+          const granted = await store.grantPlanToUser(userGrantMatch[1], body);
+          if (!granted) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài khoản' });
+          return sendJson(res, 200, { ok: true, ...granted });
+        }
+
+        const userRevokeMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_-]+)\/subscriptions\/([a-zA-Z0-9_-]+)$/);
+        if (userRevokeMatch && method === 'DELETE') {
+          const ok = await store.revokeUserSubscription(userRevokeMatch[1], userRevokeMatch[2]);
+          if (!ok) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy gói của người dùng' });
+          return sendJson(res, 200, { ok: true });
         }
 
         if (method === 'POST' && pathname === '/api/admin/subscriptions') {

@@ -11,8 +11,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-test('Refined storefront renders 15k & 30k 2-month plans, no-individual-sale rule, editorial tokens, and zero emojis', async () => {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-refined-ui-'));
+test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-month plans, and zero emojis', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-acc-ui-'));
   const { server, store } = await createAppServer({ dataDir, publicDir: PUBLIC_DIR });
   await seedInitialDecksIfEmpty(store);
 
@@ -25,9 +25,8 @@ test('Refined storefront renders 15k & 30k 2-month plans, no-individual-sale rul
     const html = await res.text();
 
     assert.match(html, /<a[^>]+href="#mainContent"/i);
-    assert.match(html, /<header[\s>]/i);
-    assert.match(html, /<main[^>]+id="mainContent"/i);
-    assert.match(html, /<footer[\s>]/i);
+    assert.match(html, /id="authModal"/);
+    assert.match(html, /id="accountModal"/);
     assert.match(html, /15\.000đ/);
     assert.match(html, /30\.000đ/);
     assert.match(html, /2\s*tháng/i);
@@ -35,17 +34,14 @@ test('Refined storefront renders 15k & 30k 2-month plans, no-individual-sale rul
     assert.equal(EMOJI_RE.test(html), false, 'index.html must contain zero emojis');
 
     const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
-    assert.match(cssText, /--bg-canvas:/);
+    assert.match(cssText, /--grad-harmonious:/);
     assert.match(cssText, /prefers-reduced-motion/);
 
     const jsText = await (await fetch(`${baseUrl}/app.js`)).text();
     assert.equal(EMOJI_RE.test(jsText), false, 'app.js must contain zero emojis');
-    assert.match(jsText, /\/api\/subscriptions\/activate/);
-
-    const boot = await (await fetch(`${baseUrl}/api/bootstrap`)).json();
-    assert.equal(boot.decks.length, 3, 'Seeds 2 class files + 1 extra material file');
-    assert.ok(boot.decks.some((d) => d.category === 'extra'));
-    assert.ok(boot.decks.every((d) => d.price === undefined));
+    assert.match(jsText, /\/api\/auth\/login/);
+    assert.match(jsText, /\/api\/auth\/register/);
+    assert.match(jsText, /\/api\/admin\/users\//);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(dataDir, { recursive: true, force: true });

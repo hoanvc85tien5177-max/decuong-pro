@@ -128,20 +128,32 @@ export async function seedInitialDecksIfEmpty(store, sampleList = DEFAULT_DESKTO
   });
   seeded++;
 
-  // Seed 2 ready-to-test demo subscription codes (2 months = 60 days)
+  // Seed 1 sample student account (hocsinh11 / 123456) so owner can test student login vs admin login immediately
+  try {
+    await store.registerUser({
+      username: 'hocsinh11',
+      password: '123456',
+      displayName: 'Học Sinh Lớp 11 (Mẫu)',
+      defaultGrade: 'Lớp 11'
+    });
+  } catch {
+    // Already exists
+  }
+
+  // Seed 2 optional gift/promo codes (2 months = 60 days)
   await store.createSubscriptionCode({
     code: 'LOP11-15K',
     planId: 'plan_15k',
     grade: 'Lớp 11',
     maxDevices: 5,
-    note: 'Mã mẫu thử Gói Theo Lớp 15k (Lớp 11 - 2 tháng)'
+    note: 'Mã mẫu kích hoạt Gói Theo Lớp 15k vào tài khoản'
   });
   await store.createSubscriptionCode({
     code: 'FULL11-30K',
     planId: 'plan_30k',
     grade: 'Lớp 11',
     maxDevices: 5,
-    note: 'Mã mẫu thử Gói Lớp 11 + Tài Liệu Ngoài 30k (2 tháng)'
+    note: 'Mã mẫu kích hoạt Gói Lớp 11 + Tài Liệu Ngoài 30k vào tài khoản'
   });
 
   return { seeded };

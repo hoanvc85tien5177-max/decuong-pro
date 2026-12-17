@@ -22,9 +22,9 @@ async function main() {
 
   server.listen(PORT, HOST, () => {
     console.log(`========================================================`);
-    console.log(`  ĐềCươngPro (Tết Edition) đang chạy tại:`);
-    console.log(`  Storefront : http://${HOST}:${PORT}`);
-    console.log(`  Admin Key  : tet2027 (đổi trong mục Cài đặt Admin)`);
+    console.log(`  ĐềCươngPro đang chạy tại: http://${HOST}:${PORT}`);
+    console.log(`  Tài khoản Admin : admin / admin2027`);
+    console.log(`  Học sinh mẫu    : hocsinh11 / 123456`);
     console.log(`========================================================`);
   });
 }

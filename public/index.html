@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ĐềCươngPro — Thư Viện Đề Cương &amp; Tài Liệu Tương Tác Theo Khối Lớp</title>
-  <meta name="description" content="Thư viện đề cương trắc nghiệm, đúng/sai, tự luận tương tác trực tiếp. Đăng ký gói theo khối lớp 15.000đ hoặc gói kèm tài liệu ngoài 30.000đ hiệu lực 2 tháng.">
+  <meta name="description" content="Đăng nhập tài khoản nhận trọn bộ đề cương tương tác theo lớp 15.000đ hoặc gói kèm tài liệu ngoài 30.000đ hiệu lực 2 tháng.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
@@ -14,57 +14,69 @@
 <body class="flex flex-col">
   <a href="#mainContent" class="skip-link">Chuyển tới nội dung chính</a>
 
-  <!-- MINIMALIST HEADER -->
-  <header class="sticky top-0 z-40 border-b border-hairline backdrop-blur-md bg-[#FAF9F6]/90 dark:bg-[#111214]/90">
+  <!-- HARMONIOUS STICKY HEADER -->
+  <header class="sticky top-0 z-40 border-b border-hairline backdrop-blur-lg bg-white/80 dark:bg-[#0A101F]/85">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
       <a href="#mainContent" class="flex items-center gap-3 no-underline text-inherit">
-        <div class="w-9 h-9 rounded-xl bg-[#18181B] dark:bg-stone-100 text-white dark:text-stone-900 flex items-center justify-center shrink-0">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <div class="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm" style="background: var(--grad-harmonious);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
             <path d="m9 9.5 2 2 4-4"/>
           </svg>
         </div>
         <div>
           <span id="brandTitle" class="font-bold text-base sm:text-lg tracking-tight">ĐềCươngPro</span>
-          <span class="hidden md:inline-block text-xs text-tertiary ml-2.5 pl-2.5 border-l border-hairline" id="brandTagline">
-            Thư viện đề cương tương tác theo khối lớp
+          <span class="hidden lg:inline-block text-xs text-tertiary ml-2.5 pl-2.5 border-l border-hairline" id="brandTagline">
+            Nền tảng đề cương &amp; tài liệu tương tác theo khối lớp
           </span>
         </div>
       </a>
 
-      <nav aria-label="Điều hướng chính" class="flex items-center gap-2">
-        <!-- Active Subscription Status Pill -->
-        <button type="button" id="activeSubBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium badge-jade cursor-pointer">
-          <span class="w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"></span>
-          <span id="activeSubText">Đang hoạt động</span>
-        </button>
-
-        <a href="#pricingSection" class="hidden sm:inline-flex btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
-          Gói 2 Tháng
+      <nav aria-label="Điều hướng chính" class="flex flex-wrap items-center gap-2">
+        <a href="#pricingSection" class="hidden md:inline-flex btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
+          Bảng Gói 2 Tháng
         </a>
-        <a href="#librarySection" class="hidden sm:inline-flex btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
+        <a href="#librarySection" class="hidden md:inline-flex btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
           Thư Viện File
         </a>
 
-        <button type="button" id="btnNavActivate" class="btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
-          <svg class="w-3.5 h-3.5 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-          </svg>
-          <span>Nhập mã gói</span>
-        </button>
-
+        <!-- Theme Switch -->
         <button type="button" id="btnThemeToggle" class="btn-ui btn-quiet !min-h-[38px] !w-9 !p-0" aria-label="Chuyển giao diện Sáng hoặc Tối">
-          <svg id="iconSun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <svg id="iconSun" class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
           </svg>
-          <svg id="iconMoon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <svg id="iconMoon" class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
         </button>
 
-        <button type="button" id="btnOpenAdmin" class="btn-ui btn-ink !min-h-[38px] !px-3.5 text-xs">
-          <span>Quản trị</span>
-        </button>
+        <!-- GUEST BUTTONS (Shown when logged out) -->
+        <div id="guestAuthActions" class="flex items-center gap-2">
+          <button type="button" id="btnOpenLogin" class="btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs">
+            Đăng nhập
+          </button>
+          <button type="button" id="btnOpenRegister" class="btn-ui btn-harmonious !min-h-[38px] !px-3.5 text-xs">
+            Tạo tài khoản
+          </button>
+        </div>
+
+        <!-- LOGGED-IN USER BAR (Shown when logged in) -->
+        <div id="userAuthActions" class="hidden items-center gap-2">
+          <button type="button" id="activeSubBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-jade cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+            <span id="activeSubText">Chưa kích hoạt gói</span>
+          </button>
+
+          <button type="button" id="btnOpenAccount" class="btn-ui btn-quiet !min-h-[38px] !px-3 text-xs">
+            <span id="navUserAvatar" class="w-5 h-5 rounded-full text-[11px] font-bold text-white flex items-center justify-center" style="background: var(--grad-indigo);">U</span>
+            <span id="navUserName" class="max-w-[120px] truncate">Tài khoản</span>
+          </button>
+
+          <button type="button" id="btnOpenAdmin" class="hidden btn-ui btn-harmonious !min-h-[38px] !px-3.5 text-xs">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <span>Quản trị Admin</span>
+          </button>
+        </div>
       </nav>
     </div>
   </header>
@@ -72,27 +84,27 @@
   <!-- MAIN CONTENT -->
   <main id="mainContent" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-16">
 
-    <!-- EDITORIAL HERO & SUBSCRIPTION PLANS -->
+    <!-- HERO & 2-MONTH SUBSCRIPTION PLANS -->
     <section id="pricingSection" aria-labelledby="heroHeading" class="space-y-10 scroll-mt-20">
       <div class="max-w-2xl mx-auto text-center space-y-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium badge-stone">
-          <span>Mô hình gói học tập 2 tháng</span>
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold badge-indigo">
+          <span>Mua gói kích hoạt thẳng vào tài khoản</span>
           <span aria-hidden="true">·</span>
           <span>Không bán riêng lẻ từng tài liệu</span>
         </div>
 
-        <h1 id="heroHeading" class="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.22]">
-          Ôn tập chủ động với đề cương tương tác
-          <span class="font-serif-editorial italic font-medium text-[#0F766E] dark:text-teal-400 block sm:inline">chọn lọc theo từng khối lớp.</span>
+        <h1 id="heroHeading" class="text-3xl sm:text-4xl lg:text-[2.6rem] font-bold tracking-tight leading-[1.22]">
+          Ôn tập thông minh với đề cương tương tác
+          <span class="font-serif-editorial italic font-semibold text-gradient-harmonious block sm:inline">đồng bộ theo tài khoản của bạn.</span>
         </h1>
 
         <p class="text-sm sm:text-base text-secondary leading-relaxed">
-          Mỗi tài liệu là một ứng dụng luyện bài gói gọn trong file <code>.html</code>: bấm chọn chấm điểm ngay, xem lời giải chi tiết, lọc câu sai làm lại và tải về máy học ngoại tuyến bất cứ lúc nào.
+          Mỗi tài liệu là ứng dụng luyện bài <code>.html</code> bấm chọn chấm điểm ngay, có giải thích từng câu và tải về học ngoại tuyến. Đăng nhập tài khoản một lần — gói 2 tháng tự động mở khóa trên cả điện thoại lẫn máy tính.
         </p>
 
-        <!-- Grade Selector for Plans -->
+        <!-- Grade Selector -->
         <div class="pt-2 flex flex-col items-center gap-2">
-          <span class="text-xs font-medium text-tertiary">Chọn khối lớp bạn muốn nhận tài liệu:</span>
+          <span class="text-xs font-semibold text-secondary">Chọn khối lớp bạn muốn kích hoạt cho tài khoản:</span>
           <div class="segmented-wrap" role="group" aria-label="Chọn khối lớp đăng ký">
             <button type="button" class="segmented-btn plan-grade-btn" data-grade="Lớp 10" aria-pressed="false">Khối Lớp 10</button>
             <button type="button" class="segmented-btn plan-grade-btn" data-grade="Lớp 11" aria-pressed="true">Khối Lớp 11</button>
@@ -101,41 +113,41 @@
         </div>
       </div>
 
-      <!-- TWO SIDE-BY-SIDE REFINED PRICING CARDS -->
+      <!-- TWO SIDE-BY-SIDE HARMONIOUS PLAN CARDS -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
 
-        <!-- PLAN 1: 15K CLASS ONLY -->
-        <article class="card-editorial p-7 sm:p-8 flex flex-col justify-between">
+        <!-- PLAN 1: 15K CLASS PLAN -->
+        <article class="card-plan-class p-7 sm:p-8 flex flex-col justify-between">
           <div class="space-y-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-tertiary">Gói Tiêu Chuẩn</span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium badge-stone" id="card1GradeTag">Lớp 11</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold badge-indigo">Gói Theo Lớp</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-stone" id="card1GradeTag">Lớp 11</span>
             </div>
 
             <div>
               <h2 class="text-xl font-bold tracking-tight">Gói Nhận File Theo Lớp</h2>
               <p class="text-xs sm:text-sm text-secondary mt-1">
-                Nhận đầy đủ đề cương và bài khảo bài bám sát chương trình học chính khóa trên lớp.
+                Kích hoạt trọn bộ đề cương và bài khảo bài bám sát chương trình chính khóa trên lớp.
               </p>
             </div>
 
             <div class="flex items-baseline gap-2 pt-1">
-              <span id="plan15PriceText" class="text-3xl sm:text-4xl font-bold tracking-tight font-mono-num">15.000đ</span>
+              <span id="plan15PriceText" class="text-3xl sm:text-4xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 font-mono-num">15.000đ</span>
               <span class="text-sm text-secondary">/ <span class="plan-duration-label">2 tháng</span> (60 ngày)</span>
             </div>
 
             <ul class="space-y-3 pt-4 border-t border-hairline text-sm">
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-stone-700 dark:text-stone-300 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span>Mở toàn bộ &amp; tải file <code>.html</code> mục <strong>Tài liệu theo lớp</strong> thuộc <strong class="selected-grade-inline">Lớp 11</strong>.</span>
+                <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Kích hoạt trực tiếp vào tài khoản quyền mở &amp; tải mọi <strong>Tài liệu theo lớp</strong> của <strong class="selected-grade-inline">Lớp 11</strong>.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-stone-700 dark:text-stone-300 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span>Tự động nhận thêm mọi đề theo lớp mới cập nhật trong suốt <strong>2 tháng</strong>.</span>
+                <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Tự động nhận thêm các đề theo lớp mới đăng trong suốt <strong>2 tháng</strong>.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-stone-700 dark:text-stone-300 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span>Làm trực tuyến không giới hạn hoặc lưu file về máy học ngoại tuyến.</span>
+                <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Đăng nhập học trực tuyến hoặc tải file <code>.html</code> trên mọi thiết bị.</span>
               </li>
               <li class="flex items-start gap-2.5 text-tertiary">
                 <svg class="w-4 h-4 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -145,8 +157,8 @@
           </div>
 
           <div class="pt-7">
-            <button type="button" id="btnSelectPlan15" class="btn-ui btn-quiet w-full">
-              <span>Đăng ký Gói Theo Lớp · 15.000đ</span>
+            <button type="button" id="btnSelectPlan15" class="btn-ui btn-indigo w-full">
+              <span>Mua &amp; Kích Hoạt Gói Lớp 11 · 15.000đ</span>
             </button>
           </div>
         </article>
@@ -155,62 +167,49 @@
         <article class="card-plan-featured p-7 sm:p-8 flex flex-col justify-between relative">
           <div class="space-y-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-jade">Đầy đủ &amp; Tinh gọn nhất</span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium badge-stone" id="card2GradeTag">Lớp 11 + Ngoài</span>
+              <span class="px-3 py-1 rounded-full text-xs font-semibold badge-jade">Khuyên dùng · Đầy đủ nhất</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-sky" id="card2GradeTag">Lớp 11 + Ngoài</span>
             </div>
 
             <div>
               <h2 class="text-xl font-bold tracking-tight">Gói Theo Lớp + Tài Liệu Ngoài</h2>
               <p class="text-xs sm:text-sm text-secondary mt-1">
-                Trọn bộ tài liệu theo lớp kèm toàn bộ chuyên đề mở rộng, nâng cao và bẫy đề thi.
+                Trọn bộ tài liệu theo lớp cộng thêm toàn bộ kho chuyên đề mở rộng &amp; nâng cao ngoài SGK.
               </p>
             </div>
 
             <div class="flex items-baseline gap-2 pt-1">
-              <span id="plan30PriceText" class="text-3xl sm:text-4xl font-bold tracking-tight text-[#0F766E] dark:text-teal-400 font-mono-num">30.000đ</span>
+              <span id="plan30PriceText" class="text-3xl sm:text-4xl font-bold tracking-tight text-gradient-harmonious font-mono-num">30.000đ</span>
               <span class="text-sm text-secondary">/ <span class="plan-duration-label">2 tháng</span> (60 ngày)</span>
             </div>
 
             <ul class="space-y-3 pt-4 border-t border-hairline text-sm">
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span>Bao gồm <strong>toàn bộ quyền lợi Gói Theo Lớp</strong> của <strong class="selected-grade-inline">Lớp 11</strong>.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span><strong>Mở khóa kho Tài Liệu Ngoài</strong>: chuyên đề nâng cao, sổ tay truy vấn, đề tổng hợp mở rộng.</span>
+                <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span><strong>Mở khóa kho Tài Liệu Ngoài</strong>: chuyên đề chuyên sâu, sổ tay truy vấn, bẫy đề thi nâng cao.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span>Tài liệu ngoài <strong>chỉ đi kèm gói 30k, không mua riêng lẻ</strong> từng file.</span>
+                <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Tài liệu ngoài <strong>chỉ đi kèm gói 30k, không mua riêng lẻ</strong> từng tài liệu.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                <span>Hiệu lực trọn vẹn <strong>2 tháng (60 ngày)</strong> kể từ thời điểm kích hoạt mã.</span>
+                <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Kích hoạt thẳng lên tài khoản của bạn trong <strong>2 tháng (60 ngày)</strong>.</span>
               </li>
             </ul>
           </div>
 
           <div class="pt-7">
-            <button type="button" id="btnSelectPlan30" class="btn-ui btn-jade w-full">
-              <span>Đăng ký Gói Lớp + Tài Liệu Ngoài · 30.000đ</span>
+            <button type="button" id="btnSelectPlan30" class="btn-ui btn-harmonious w-full">
+              <span>Mua &amp; Kích Hoạt Gói Đầy Đủ · 30.000đ</span>
             </button>
           </div>
         </article>
       </div>
-
-      <!-- Inline Quick Code Activation Strip -->
-      <form id="inlineActivateForm" class="max-w-2xl mx-auto card-editorial p-3.5 sm:px-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <label for="inlineCodeInput" class="text-xs sm:text-sm font-medium text-secondary shrink-0">
-          Đã có mã gói 2 tháng?
-        </label>
-        <div class="flex-1 flex flex-col sm:flex-row gap-2">
-          <input id="inlineCodeInput" type="text" class="input-ui !min-h-[38px] font-mono-num uppercase text-xs sm:text-sm" placeholder="Nhập mã kích hoạt (VD: G15-... hoặc G30-...)">
-          <button type="submit" class="btn-ui btn-ink !min-h-[38px] !px-4 text-xs shrink-0">
-            Kích hoạt gói
-          </button>
-        </div>
-      </form>
     </section>
 
     <!-- DOCUMENT LIBRARY SECTION -->
@@ -219,7 +218,7 @@
         <div>
           <h2 id="libraryHeading" class="text-2xl font-bold tracking-tight">Thư Viện Đề Cương &amp; Tài Liệu Ngoài</h2>
           <p class="text-sm text-secondary mt-1">
-            Bạn có thể bấm <strong>Làm thử</strong> ở bất kỳ tài liệu nào để trải nghiệm trực tiếp trước khi đăng ký gói 2 tháng.
+            Bấm <strong>Làm thử</strong> ở bất kỳ thẻ nào để trải nghiệm giao diện chấm điểm thật trước khi mua gói cho tài khoản.
           </p>
         </div>
 
@@ -234,16 +233,13 @@
         </div>
       </div>
 
-      <!-- Clean Two-Row Filter Controls -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <!-- Category Tabs -->
         <div class="segmented-wrap" role="group" aria-label="Lọc theo phân loại gói">
           <button type="button" class="segmented-btn cat-filter-btn" data-cat="all" aria-pressed="true">Tất cả tài liệu</button>
           <button type="button" class="segmented-btn cat-filter-btn" data-cat="class" aria-pressed="false">Tài liệu theo lớp (15k &amp; 30k)</button>
           <button type="button" class="segmented-btn cat-filter-btn" data-cat="extra" aria-pressed="false">Tài liệu ngoài (Chỉ Gói 30k)</button>
         </div>
 
-        <!-- Grade & Subject Pills -->
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo khối lớp">
           <button type="button" class="pill-btn lib-grade-btn" data-grade="all" aria-pressed="true">Mọi khối</button>
           <button type="button" class="pill-btn lib-grade-btn" data-grade="Lớp 10" aria-pressed="false">Lớp 10</button>
@@ -253,101 +249,179 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5" id="subjectFilterGroup" role="group" aria-label="Lọc theo môn học"></div>
-
       <div id="catalogLiveStatus" class="sr-only" aria-live="polite"></div>
 
       <!-- Library Cards Grid -->
       <div id="decksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
     </section>
 
-    <!-- QUIET EDITORIAL NOTE / TEACHER REQUEST -->
+    <!-- SUPPORT BANNER -->
     <section aria-labelledby="noteHeading" class="card-editorial p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
       <div class="space-y-1.5 max-w-2xl">
-        <h2 id="noteHeading" class="text-base sm:text-lg font-bold">Cần bổ sung đề cương của lớp bạn hoặc chuyển file Word/PDF sang HTML?</h2>
+        <h2 id="noteHeading" class="text-base sm:text-lg font-bold">Cần hỗ trợ kích hoạt nhanh hoặc gửi đề cương lớp bạn lên hệ thống?</h2>
         <p class="text-xs sm:text-sm text-secondary">
-          Thành viên đã đăng ký gói 2 tháng có thể gửi đề cương của trường để Admin ưu tiên biên tập và cập nhật trực tiếp vào kho lớp của bạn.
+          Sau khi chuyển khoản mua gói, Admin duyệt đơn là tài khoản của bạn tự động sáng quyền truy cập 2 tháng mà không cần nhập mã thủ công.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5 shrink-0">
         <a id="ctaZaloSupport" href="https://zalo.me" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet text-xs">
-          Nhắn Zalo gửi đề cương
+          Nhắn Zalo Admin
         </a>
-        <a href="#pricingSection" class="btn-ui btn-ink text-xs">
-          Xem bảng gói 2 tháng
+        <a href="#pricingSection" class="btn-ui btn-harmonious text-xs">
+          Chọn gói 2 tháng
         </a>
       </div>
     </section>
   </main>
 
   <!-- FOOTER -->
-  <footer class="border-t border-hairline py-8 px-4 mt-8">
+  <footer class="border-t border-hairline py-8 px-4 mt-8 bg-white/50 dark:bg-[#0A101F]/60">
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-tertiary">
       <div>
-        <strong class="text-secondary font-semibold" id="footerShopName">ĐềCươngPro</strong> · Gói học tập 2 tháng theo khối lớp · Tài liệu tương tác chuẩn HTML5.
+        <strong class="text-secondary font-semibold" id="footerShopName">ĐềCươngPro</strong> · Hệ thống tài khoản học tập theo gói 2 tháng.
       </div>
       <div class="flex items-center gap-5">
         <a id="footerZaloLink" href="https://zalo.me" target="_blank" rel="noopener noreferrer" class="hover:underline">Zalo hỗ trợ</a>
         <a id="footerMessengerLink" href="https://m.me" target="_blank" rel="noopener noreferrer" class="hover:underline">Messenger</a>
-        <button type="button" id="btnFooterAdmin" class="hover:underline cursor-pointer">Quản trị hệ thống</button>
+        <button type="button" id="btnFooterLogin" class="hover:underline cursor-pointer">Đăng nhập / Quản trị</button>
       </div>
     </div>
   </footer>
 
-  <!-- MODAL 1: LIVE INTERACTIVE QUIZ PLAYER -->
-  <div id="playerModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
-    <div class="card-editorial w-full max-w-[1360px] h-[92dvh] flex flex-col overflow-hidden">
-      <div class="px-4 sm:px-5 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span id="playerModeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">Làm thử</span>
-          <h3 id="playerModalTitle" class="font-semibold text-sm sm:text-base truncate">Tài liệu tương tác</h3>
+  <!-- MODAL 1: UNIFIED LOGIN & REGISTER (STUDENT + ADMIN) -->
+  <div id="authModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="card-editorial w-full max-w-md p-6 sm:p-8 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-indigo">Tài khoản ĐềCươngPro</span>
+          <h3 id="authModalTitle" class="text-xl font-bold mt-1.5">Đăng nhập tài khoản</h3>
+          <p id="authModalHint" class="text-xs text-secondary mt-0.5">Đăng nhập để đồng bộ gói học tập 2 tháng hoặc vào quyền Admin.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btnPlayerSubscribe" class="btn-ui btn-jade !min-h-[36px] !px-3.5 text-xs hidden">
-            <span id="btnPlayerSubscribeText">Đăng ký Gói 2 Tháng để mở toàn bộ</span>
-          </button>
-          <a id="btnPlayerDownload" href="#" class="btn-ui btn-jade !min-h-[36px] !px-3.5 text-xs hidden">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-            <span>Tải file .HTML về máy</span>
-          </a>
-          <a id="btnPlayerNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">
-            Mở tab mới
-          </a>
-          <button type="button" id="btnClosePlayer" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">
-            Đóng (Esc)
-          </button>
+        <button type="button" id="btnCloseAuth" class="btn-ui btn-quiet !min-h-[34px] !px-2.5 text-xs">Đóng</button>
+      </div>
+
+      <!-- Mode Switch -->
+      <div class="segmented-wrap w-full grid grid-cols-2">
+        <button type="button" id="tabAuthLogin" class="segmented-btn" aria-pressed="true">Đăng nhập</button>
+        <button type="button" id="tabAuthRegister" class="segmented-btn" aria-pressed="false">Tạo tài khoản mới</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="space-y-3.5">
+        <div>
+          <label for="loginUsername" class="block text-xs font-semibold text-secondary mb-1">Tên đăng nhập *</label>
+          <input id="loginUsername" type="text" required autocomplete="username" class="input-ui" placeholder="VD: minhkhoi11 hoặc admin">
         </div>
-      </div>
-      <div class="flex-1 bg-stone-100 dark:bg-stone-900">
-        <iframe id="quizIframe" title="Khung làm bài tương tác" class="w-full h-full border-0" sandbox="allow-scripts allow-modals allow-same-origin allow-popups"></iframe>
-      </div>
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold text-secondary mb-1">Mật khẩu *</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" class="input-ui" placeholder="Nhập mật khẩu...">
+        </div>
+        <p id="loginErrorMsg" class="text-xs font-semibold text-red-600 hidden" role="alert"></p>
+        <button type="submit" class="btn-ui btn-harmonious w-full">Đăng nhập ngay</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="hidden space-y-3.5">
+        <div>
+          <label for="regDisplayName" class="block text-xs font-semibold text-secondary mb-1">Họ và tên của bạn *</label>
+          <input id="regDisplayName" type="text" required class="input-ui" placeholder="VD: Trần Minh Khôi">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="regUsername" class="block text-xs font-semibold text-secondary mb-1">Tên đăng nhập *</label>
+            <input id="regUsername" type="text" required autocomplete="username" class="input-ui font-mono-num" placeholder="VD: minhkhoi11">
+          </div>
+          <div>
+            <label for="regGrade" class="block text-xs font-semibold text-secondary mb-1">Khối lớp đang học</label>
+            <select id="regGrade" class="input-ui">
+              <option value="Lớp 10">Lớp 10</option>
+              <option value="Lớp 11" selected>Lớp 11</option>
+              <option value="Lớp 12">Lớp 12</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="regPassword" class="block text-xs font-semibold text-secondary mb-1">Mật khẩu (tối thiểu 4 ký tự) *</label>
+          <input id="regPassword" type="password" required autocomplete="new-password" class="input-ui" placeholder="Tạo mật khẩu dễ nhớ...">
+        </div>
+        <p id="regErrorMsg" class="text-xs font-semibold text-red-600 hidden" role="alert"></p>
+        <button type="submit" class="btn-ui btn-harmonious w-full">Tạo tài khoản &amp; Tiếp tục</button>
+      </form>
     </div>
   </div>
 
-  <!-- MODAL 2: SUBSCRIPTION VIETQR & ACTIVATION (15K / 30K - 2 MONTHS) -->
+  <!-- MODAL 2: USER ACCOUNT PROFILE & ACTIVE SUBSCRIPTIONS -->
+  <div id="accountModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <div class="card-editorial w-full max-w-2xl max-h-[90dvh] overflow-y-auto p-6 sm:p-8 space-y-6">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-hairline">
+        <div class="flex items-center gap-3">
+          <div id="accAvatarBig" class="w-12 h-12 rounded-2xl text-white font-bold text-lg flex items-center justify-center" style="background: var(--grad-harmonious);">U</div>
+          <div>
+            <h3 id="accountModalTitle" class="text-lg font-bold">Hồ sơ tài khoản</h3>
+            <p id="accountModalMeta" class="text-xs text-secondary font-mono-num">@username</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnLogoutUser" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs text-red-600">Đăng xuất</button>
+          <button type="button" id="btnCloseAccount" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">Đóng</button>
+        </div>
+      </div>
+
+      <!-- Active 2-Month Subscriptions on Account -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-bold text-sm">Gói học tập 2 tháng gắn với tài khoản</h4>
+          <button type="button" id="btnRefreshAccountStatus" class="text-xs font-semibold text-indigo-600 dark:text-sky-400 hover:underline cursor-pointer">
+            Làm mới trạng thái kích hoạt
+          </button>
+        </div>
+        <div id="accActiveSubsList" class="space-y-2"></div>
+      </div>
+
+      <!-- My Recent Plan Orders -->
+      <div class="space-y-2.5">
+        <h4 class="font-bold text-sm">Đơn đăng ký gói của bạn</h4>
+        <div id="accOrdersList" class="space-y-2"></div>
+      </div>
+
+      <!-- Optional Promo/Gift Code Bind to Account -->
+      <form id="accRedeemCodeForm" class="bg-subtle p-4 rounded-2xl border border-hairline space-y-2.5">
+        <label for="accRedeemInput" class="block text-xs font-semibold text-secondary">
+          Có mã kích hoạt / mã quà tặng từ Admin? Nhập để gắn vĩnh viễn vào tài khoản này:
+        </label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="accRedeemInput" type="text" required class="input-ui !min-h-[38px] font-mono-num uppercase text-xs" placeholder="VD: LOP11-15K hoặc FULL11-30K">
+          <button type="submit" class="btn-ui btn-indigo !min-h-[38px] !px-4 text-xs shrink-0">Kích hoạt vào tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: VIETQR PLAN PURCHASE -> DIRECT ACCOUNT ACTIVATION -->
   <div id="checkoutModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="checkoutModalTitle">
     <div class="card-editorial w-full max-w-4xl max-h-[92dvh] overflow-y-auto p-6 sm:p-8">
       <div class="flex items-start justify-between gap-4 pb-5 border-b border-hairline">
         <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-tertiary">Đăng ký &amp; Kích hoạt gói 2 tháng</span>
-          <h3 id="checkoutModalTitle" class="text-xl font-bold mt-1">Đăng ký Gói Nhận Tài Liệu</h3>
-          <p class="text-xs sm:text-sm text-secondary mt-0.5">Hiệu lực sử dụng 60 ngày kể từ lúc kích hoạt · Không bán riêng lẻ từng tài liệu.</p>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-jade">Kích hoạt trực tiếp vào tài khoản</span>
+          <h3 id="checkoutModalTitle" class="text-xl font-bold mt-1.5">Mua Gói Học Tập 2 Tháng</h3>
+          <p class="text-xs sm:text-sm text-secondary mt-0.5">
+            Tài khoản nhận gói: <strong id="checkoutAccountLabel" class="text-indigo-600 dark:text-sky-400">@user</strong> · Hiệu lực 60 ngày.
+          </p>
         </div>
-        <button type="button" id="btnCloseCheckout" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">
-          Đóng
-        </button>
+        <button type="button" id="btnCloseCheckout" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">Đóng</button>
       </div>
 
-      <!-- Plan & Grade Switcher inside Modal -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-5">
+      <!-- Plan & Grade Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-5">
         <div>
-          <label for="modalPlanSelect" class="block text-xs font-medium text-secondary mb-1">Loại gói (thời hạn 2 tháng)</label>
+          <label for="modalPlanSelect" class="block text-xs font-semibold text-secondary mb-1">Chọn gói đăng ký (2 tháng)</label>
           <select id="modalPlanSelect" class="input-ui font-medium">
             <option value="plan_15k">Gói Nhận File Theo Lớp — 15.000đ / 2 tháng</option>
             <option value="plan_30k">Gói Theo Lớp + Tài Liệu Ngoài — 30.000đ / 2 tháng</option>
           </select>
         </div>
         <div>
-          <label for="modalGradeSelect" class="block text-xs font-medium text-secondary mb-1">Khối lớp đăng ký</label>
+          <label for="modalGradeSelect" class="block text-xs font-semibold text-secondary mb-1">Khối lớp áp dụng</label>
           <select id="modalGradeSelect" class="input-ui font-medium">
             <option value="Lớp 10">Khối Lớp 10</option>
             <option value="Lớp 11" selected>Khối Lớp 11</option>
@@ -357,11 +431,11 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
-        <!-- VietQR Card -->
+        <!-- VietQR Box -->
         <div class="md:col-span-5 bg-subtle rounded-2xl p-5 border border-hairline flex flex-col items-center text-center space-y-3.5">
-          <div class="text-xs font-semibold text-secondary">Quét mã VietQR chuyển khoản nhanh</div>
-          <div class="bg-white p-3 rounded-xl border border-stone-200 w-52 h-52 flex items-center justify-center overflow-hidden">
-            <img id="vietQrImg" src="" alt="Mã QR chuyển khoản ngân hàng VietQR" width="192" height="192" class="w-full h-full object-contain">
+          <div class="text-xs font-semibold text-secondary">Bước 1 · Quét mã VietQR tự động</div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200 w-52 h-52 flex items-center justify-center overflow-hidden shadow-sm">
+            <img id="vietQrImg" src="" alt="Mã QR chuyển khoản VietQR" width="192" height="192" class="w-full h-full object-contain">
           </div>
 
           <div class="w-full space-y-2 text-left text-xs card-editorial !rounded-xl p-3.5">
@@ -370,331 +444,305 @@
               <strong id="qrBankName">MBBank</strong>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Chủ tài khoản</span>
+              <span class="text-tertiary">Chủ TK</span>
               <strong id="qrAccName" class="truncate">CHU SHOP</strong>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Số tài khoản</span>
+              <span class="text-tertiary">Số TK</span>
               <div class="flex items-center gap-1.5">
                 <strong id="qrAccNo" class="font-mono-num">0999888777</strong>
-                <button type="button" id="btnCopyAccNo" class="px-2 py-0.5 rounded badge-stone font-semibold cursor-pointer">Sao chép</button>
+                <button type="button" id="btnCopyAccNo" class="px-2 py-0.5 rounded badge-indigo font-semibold cursor-pointer">Copy</button>
               </div>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Số tiền gói</span>
-              <strong id="qrAmount" class="text-base text-[#0F766E] dark:text-teal-400 font-mono-num">15.000đ</strong>
+              <span class="text-tertiary">Số tiền</span>
+              <strong id="qrAmount" class="text-base text-teal-700 dark:text-teal-400 font-mono-num">15.000đ</strong>
             </div>
             <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-hairline">
               <span class="text-tertiary">Nội dung CK</span>
               <div class="flex items-center gap-1.5">
-                <strong id="qrMemo" class="font-mono-num">G15 LOP11</strong>
-                <button type="button" id="btnCopyMemo" class="px-2 py-0.5 rounded badge-stone font-semibold cursor-pointer">Sao chép</button>
+                <strong id="qrMemo" class="font-mono-num text-indigo-600 dark:text-sky-400">GOI30K L11</strong>
+                <button type="button" id="btnCopyMemo" class="px-2 py-0.5 rounded badge-indigo font-semibold cursor-pointer">Copy</button>
               </div>
             </div>
-          </div>
-
-          <div class="w-full grid grid-cols-2 gap-2">
-            <a id="checkoutZaloBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet !min-h-[36px] !px-2 text-xs">Nhắn Zalo</a>
-            <a id="checkoutMessBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet !min-h-[36px] !px-2 text-xs">Messenger</a>
           </div>
         </div>
 
-        <!-- Activation & Order Notification -->
+        <!-- Step 2: Confirm Order for Direct Account Activation -->
         <div class="md:col-span-7 flex flex-col justify-between space-y-4">
-          <form id="modalActivateForm" class="p-5 rounded-2xl border border-hairline space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <label for="unlockCodeInput" class="font-semibold text-sm">Kích hoạt bằng mã gói 2 tháng</label>
-              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full badge-jade">Mở ngay lập tức</span>
-            </div>
-            <p class="text-xs text-secondary">
-              Nhập mã gói bạn đã nhận để kích hoạt quyền xem đầy đủ &amp; tải file <code>.html</code> trong 60 ngày trên thiết bị này.
+          <form id="orderNotifyForm" class="p-5 rounded-2xl border-2 border-teal-500/35 bg-teal-500/5 space-y-3.5">
+            <div class="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">Bước 2 · Xác nhận để kích hoạt tài khoản</div>
+            <div class="font-bold text-base">Bấm xác nhận ngay sau khi bạn chuyển khoản</div>
+            <p class="text-xs text-secondary leading-relaxed">
+              Đơn mua gói được gắn trực tiếp với tài khoản <strong id="orderBoundUserText">@user</strong>. Ngay khi Admin bấm duyệt, tài khoản của bạn sẽ <strong>tự động mở khóa gói 2 tháng</strong> trên mọi thiết bị mà không cần nhập mã!
             </p>
+            <div>
+              <label for="orderBuyerContact" class="block text-xs font-semibold text-secondary mb-1">Số Zalo / SĐT liên hệ (để Admin báo khi đã kích hoạt) *</label>
+              <input id="orderBuyerContact" type="tel" required class="input-ui" placeholder="VD: 0901234567">
+            </div>
+            <button type="submit" class="btn-ui btn-harmonious w-full">
+              Tôi đã chuyển khoản — Kích hoạt cho tài khoản này
+            </button>
+            <p id="orderSuccessMsg" class="text-xs font-semibold text-teal-700 dark:text-teal-300 hidden" role="status"></p>
+          </form>
+
+          <form id="modalActivateForm" class="bg-subtle p-4 rounded-2xl border border-hairline space-y-2.5">
+            <label for="unlockCodeInput" class="block text-xs font-semibold text-secondary">
+              Hoặc nếu bạn đã có sẵn mã kích hoạt nhanh, nhập tại đây để gắn vào tài khoản:
+            </label>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="unlockCodeInput" type="text" required class="input-ui font-mono-num uppercase font-semibold" placeholder="VD: G15-A8C92F hoặc G30-9D2E1A" aria-describedby="unlockErrorMsg">
-              <button type="submit" class="btn-ui btn-jade shrink-0">Kích hoạt ngay</button>
+              <input id="unlockCodeInput" type="text" required class="input-ui !min-h-[38px] font-mono-num uppercase text-xs font-semibold" placeholder="VD: LOP11-15K hoặc FULL11-30K" aria-describedby="unlockErrorMsg">
+              <button type="submit" class="btn-ui btn-indigo !min-h-[38px] !px-4 text-xs shrink-0">Kích hoạt ngay</button>
             </div>
-            <p id="unlockErrorMsg" class="text-xs font-medium text-red-600 hidden" role="alert"></p>
+            <p id="unlockErrorMsg" class="text-xs font-semibold text-red-600 hidden" role="alert"></p>
           </form>
-
-          <form id="orderNotifyForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-3">
-            <div class="font-semibold text-sm">Báo đã chuyển khoản để nhận mã qua Zalo</div>
-            <p class="text-xs text-secondary">
-              Sau khi quét VietQR, bạn để lại tên và số Zalo — hệ thống ghi nhận đơn để Admin duyệt gửi mã gói 2 tháng cho bạn.
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="orderBuyerName" class="block text-xs font-medium text-secondary mb-1">Họ tên của bạn *</label>
-                <input id="orderBuyerName" type="text" required class="input-ui" placeholder="VD: Nguyễn Minh Anh">
-              </div>
-              <div>
-                <label for="orderBuyerContact" class="block text-xs font-medium text-secondary mb-1">Số Zalo nhận mã *</label>
-                <input id="orderBuyerContact" type="tel" required class="input-ui" placeholder="VD: 0901234567">
-              </div>
-            </div>
-            <button type="submit" class="btn-ui btn-ink w-full">Gửi xác nhận chuyển khoản</button>
-            <p id="orderSuccessMsg" class="text-xs font-medium text-[#0F766E] dark:text-teal-400 hidden" role="status"></p>
-          </form>
-
-          <!-- Active Passes List on This Device -->
-          <div id="devicePassesBox" class="hidden p-4 rounded-xl border border-hairline text-xs space-y-1.5"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 3: REFINED ADMIN STUDIO -->
+  <!-- MODAL 4: LIVE INTERACTIVE QUIZ PLAYER -->
+  <div id="playerModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
+    <div class="card-editorial w-full max-w-[1360px] h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="playerModeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">Làm thử</span>
+          <h3 id="playerModalTitle" class="font-semibold text-sm sm:text-base truncate">Tài liệu tương tác</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnPlayerSubscribe" class="btn-ui btn-harmonious !min-h-[36px] !px-3.5 text-xs hidden">
+            <span id="btnPlayerSubscribeText">Mua Gói 2 Tháng để mở toàn bộ</span>
+          </button>
+          <a id="btnPlayerDownload" href="#" class="btn-ui btn-harmonious !min-h-[36px] !px-3.5 text-xs hidden">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span>Tải file .HTML về máy</span>
+          </a>
+          <a id="btnPlayerNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">
+            Mở tab rộng
+          </a>
+          <button type="button" id="btnClosePlayer" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">
+            Đóng (Esc)
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 bg-slate-100 dark:bg-slate-900">
+        <iframe id="quizIframe" title="Khung làm bài tương tác" class="w-full h-full border-0" sandbox="allow-scripts allow-modals allow-same-origin allow-popups"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: ADMIN STUDIO (FOR ADMIN ACCOUNT) -->
   <div id="adminModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
-    <div class="card-editorial w-full max-w-5xl max-h-[92dvh] flex flex-col overflow-hidden">
+    <div class="card-editorial w-full max-w-6xl max-h-[92dvh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 id="adminModalTitle" class="font-bold text-base sm:text-lg">Quản Trị Thư Viện &amp; Gói Học Tập 2 Tháng</h3>
-          <p class="text-xs text-secondary">Đăng file .HTML theo lớp hoặc tài liệu ngoài · Cấp mã gói 15k / 30k · Duyệt đơn VietQR</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" id="btnAdminLogout" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs hidden">Đăng xuất</button>
-          <button type="button" id="btnCloseAdmin" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">Đóng</button>
-        </div>
-      </div>
-
-      <!-- Admin Login -->
-      <div id="adminLoginView" class="p-8 sm:p-12 max-w-md mx-auto w-full space-y-4">
-        <div class="text-center space-y-1">
-          <h4 class="text-lg font-bold">Đăng nhập Quản trị viên</h4>
-          <p class="text-xs text-secondary">Mật khẩu mặc định lần đầu: <code class="font-mono-num px-1.5 py-0.5 rounded bg-subtle">tet2027</code></p>
-        </div>
-        <form id="adminLoginForm" class="space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl text-white font-bold text-xs flex items-center justify-center" style="background: var(--grad-harmonious);">AD</div>
           <div>
-            <label for="adminPassInput" class="block text-xs font-medium text-secondary mb-1">Mật khẩu</label>
-            <input id="adminPassInput" type="password" required autocomplete="current-password" class="input-ui" placeholder="Nhập mật khẩu quản trị...">
+            <h3 id="adminModalTitle" class="font-bold text-base sm:text-lg">Bảng Quản Trị Admin — Kho Đề &amp; Kích Hoạt Tài Khoản</h3>
+            <p class="text-xs text-secondary">Đăng tải file .HTML · Duyệt đơn kích hoạt thẳng vào tài khoản học sinh · Quản lý học viên</p>
           </div>
-          <p id="adminLoginError" class="text-xs font-medium text-red-600 hidden" role="alert"></p>
-          <button type="submit" class="btn-ui btn-ink w-full">Truy cập Quản trị</button>
-        </form>
+        </div>
+        <button type="button" id="btnCloseAdmin" class="btn-ui btn-quiet !min-h-[36px] !px-3 text-xs">Đóng (Esc)</button>
       </div>
 
-      <!-- Admin Dashboard -->
-      <div id="adminDashboardView" class="hidden flex-1 flex flex-col overflow-hidden">
-        <div class="px-6 py-2.5 border-b border-hairline bg-subtle flex items-center gap-2 overflow-x-auto">
-          <button type="button" class="admin-tab segmented-btn" data-tab="upload" aria-pressed="true">1. Tải file .HTML lên</button>
-          <button type="button" class="admin-tab segmented-btn" data-tab="decks" aria-pressed="false">2. Kho tài liệu (<span id="admTabDeckCount" class="font-mono-num">0</span>)</button>
-          <button type="button" class="admin-tab segmented-btn" data-tab="subs" aria-pressed="false">3. Mã gói 2 tháng &amp; Đơn (<span id="admTabOrderBadge" class="font-mono-num">0</span>)</button>
-          <button type="button" class="admin-tab segmented-btn" data-tab="settings" aria-pressed="false">4. Cài đặt VietQR &amp; Giá gói</button>
+      <div class="px-6 py-2.5 border-b border-hairline bg-subtle flex items-center gap-2 overflow-x-auto">
+        <button type="button" class="admin-tab segmented-btn" data-tab="orders" aria-pressed="true">
+          1. Duyệt Đơn &amp; Tài Khoản (<span id="admTabOrderBadge" class="font-mono-num">0</span>)
+        </button>
+        <button type="button" class="admin-tab segmented-btn" data-tab="upload" aria-pressed="false">
+          2. Đăng File .HTML Mới
+        </button>
+        <button type="button" class="admin-tab segmented-btn" data-tab="decks" aria-pressed="false">
+          3. Kho Tài Liệu (<span id="admTabDeckCount" class="font-mono-num">0</span>)
+        </button>
+        <button type="button" class="admin-tab segmented-btn" data-tab="settings" aria-pressed="false">
+          4. Cài Đặt VietQR &amp; Admin
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <!-- KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-subtle p-4 rounded-2xl border border-hairline">
+            <div class="text-xs text-secondary">Doanh thu gói đã duyệt</div>
+            <div id="admKpiRevenue" class="text-xl font-bold text-teal-700 dark:text-teal-400 font-mono-num mt-1">0đ</div>
+          </div>
+          <div class="bg-subtle p-4 rounded-2xl border border-hairline">
+            <div class="text-xs text-secondary">Đơn chờ kích hoạt</div>
+            <div id="admKpiPending" class="text-xl font-bold text-indigo-600 dark:text-sky-400 font-mono-num mt-1">0</div>
+          </div>
+          <div class="bg-subtle p-4 rounded-2xl border border-hairline">
+            <div class="text-xs text-secondary">Học viên có gói / Tổng TK</div>
+            <div id="admKpiUsers" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
+          </div>
+          <div class="bg-subtle p-4 rounded-2xl border border-hairline">
+            <div class="text-xs text-secondary">File theo lớp / Tài liệu ngoài</div>
+            <div id="admKpiDecksSplit" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
+          </div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-6 space-y-6">
-          <!-- KPI Row -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div class="bg-subtle p-4 rounded-2xl border border-hairline">
-              <div class="text-xs text-secondary">Doanh thu gói đã duyệt</div>
-              <div id="admKpiRevenue" class="text-xl font-bold text-[#0F766E] dark:text-teal-400 font-mono-num mt-1">0đ</div>
-            </div>
-            <div class="bg-subtle p-4 rounded-2xl border border-hairline">
-              <div class="text-xs text-secondary">Đơn VietQR chờ duyệt</div>
-              <div id="admKpiPending" class="text-xl font-bold font-mono-num mt-1">0</div>
-            </div>
-            <div class="bg-subtle p-4 rounded-2xl border border-hairline">
-              <div class="text-xs text-secondary">File theo lớp / Tài liệu ngoài</div>
-              <div id="admKpiDecksSplit" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
-            </div>
-            <div class="bg-subtle p-4 rounded-2xl border border-hairline">
-              <div class="text-xs text-secondary">Lượt xem / Lượt tải file</div>
-              <div id="admKpiTraffic" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
-            </div>
+        <!-- TAB 1: ORDERS & USER ACCOUNT ACTIVATION -->
+        <div id="admPanel_orders" class="admin-panel grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 space-y-3">
+            <h4 class="font-bold text-sm">Đơn mua gói chờ duyệt (Bấm duyệt là tự kích hoạt tài khoản)</h4>
+            <div id="admOrdersList" class="space-y-2.5"></div>
           </div>
 
-          <!-- TAB 1: UPLOAD HTML -->
-          <div id="admPanel_upload" class="admin-panel space-y-5">
-            <div id="htmlDropzone" class="dropzone-editorial p-7 text-center space-y-3">
-              <div class="w-11 h-11 rounded-xl bg-white dark:bg-stone-800 border border-hairline flex items-center justify-center mx-auto">
-                <svg class="w-5 h-5 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <div class="lg:col-span-7 space-y-3">
+            <h4 class="font-bold text-sm">Danh sách Tài khoản Học viên (Kích hoạt thủ công 1 chạm)</h4>
+            <div id="admUsersList" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: UPLOAD HTML -->
+        <div id="admPanel_upload" class="admin-panel hidden space-y-5">
+          <div id="htmlDropzone" class="dropzone-editorial p-7 text-center space-y-3">
+            <div class="w-11 h-11 rounded-xl text-white flex items-center justify-center mx-auto" style="background: var(--grad-harmonious);">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-sm sm:text-base">Kéo &amp; thả file đề cương <code>.html</code> vào đây</div>
+              <p class="text-xs text-secondary mt-0.5">Hệ thống tự động bóc tách tiêu đề, môn học, khối lớp và tổng số câu hỏi.</p>
+            </div>
+            <div>
+              <label for="htmlFileInput" class="btn-ui btn-indigo cursor-pointer text-xs">Chọn file .HTML từ máy tính</label>
+              <input id="htmlFileInput" type="file" accept=".html,.htm" multiple class="sr-only">
+            </div>
+            <div id="analyzedFileBanner" class="hidden max-w-2xl mx-auto mt-2 p-3 rounded-xl badge-jade text-xs font-semibold"></div>
+          </div>
+
+          <form id="adminUploadForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label for="upTitle" class="block text-xs font-semibold text-secondary mb-1">Tiêu đề tài liệu *</label>
+                <input id="upTitle" type="text" required class="input-ui" placeholder="Tự động điền khi chọn file .html...">
               </div>
               <div>
-                <div class="font-semibold text-sm sm:text-base">Kéo-thả file đề cương hoặc tài liệu <code>.html</code> vào đây</div>
-                <p class="text-xs text-secondary mt-0.5">Tự động nhận diện tiêu đề, môn học, khối lớp và đếm số câu hỏi trong file.</p>
+                <label for="upSubtitle" class="block text-xs font-semibold text-secondary mb-1">Mô tả cấu trúc</label>
+                <input id="upSubtitle" type="text" class="input-ui" placeholder="VD: 65 câu Trắc nghiệm • 8 câu Đúng/Sai • 5 Tự luận">
               </div>
-              <div>
-                <label for="htmlFileInput" class="btn-ui btn-ink cursor-pointer text-xs">Chọn file .HTML từ máy tính</label>
-                <input id="htmlFileInput" type="file" accept=".html,.htm" multiple class="sr-only">
-              </div>
-              <div id="analyzedFileBanner" class="hidden max-w-2xl mx-auto mt-2 p-3 rounded-xl badge-jade text-xs font-medium"></div>
             </div>
 
-            <form id="adminUploadForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-4">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label for="upTitle" class="block text-xs font-medium text-secondary mb-1">Tiêu đề tài liệu *</label>
-                  <input id="upTitle" type="text" required class="input-ui" placeholder="Tự động điền khi chọn file .html...">
-                </div>
-                <div>
-                  <label for="upSubtitle" class="block text-xs font-medium text-secondary mb-1">Mô tả cấu trúc</label>
-                  <input id="upSubtitle" type="text" class="input-ui" placeholder="VD: 65 câu Trắc nghiệm • 8 câu Đúng/Sai • 5 Tự luận">
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
-                <div>
-                  <label for="upCategory" class="block text-xs font-medium text-secondary mb-1">Thuộc nhóm gói nào? *</label>
-                  <select id="upCategory" class="input-ui font-medium">
-                    <option value="class">Tài liệu theo lớp (Gói 15k &amp; 30k)</option>
-                    <option value="extra">Tài liệu ngoài — Chỉ Gói 30k (Không bán lẻ)</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="upGrade" class="block text-xs font-medium text-secondary mb-1">Khối lớp áp dụng</label>
-                  <select id="upGrade" class="input-ui">
-                    <option value="Lớp 10">Lớp 10</option>
-                    <option value="Lớp 11" selected>Lớp 11</option>
-                    <option value="Lớp 12">Lớp 12</option>
-                    <option value="Chung">Tài liệu ngoài dùng chung mọi khối</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="upSubject" class="block text-xs font-medium text-secondary mb-1">Môn học</label>
-                  <input id="upSubject" type="text" class="input-ui" value="Tin học">
-                </div>
-                <div>
-                  <label for="upPreviewLimit" class="block text-xs font-medium text-secondary mb-1">Số câu mở làm thử</label>
-                  <input id="upPreviewLimit" type="number" min="1" max="30" value="5" class="input-ui font-mono-num">
-                </div>
-              </div>
-
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
               <div>
-                <label for="upBadge" class="block text-xs font-medium text-secondary mb-1">Ghi chú ngắn trên thẻ (tùy chọn)</label>
-                <input id="upBadge" type="text" class="input-ui" placeholder="VD: Đề cương HK1 • Có lời giải chi tiết">
-              </div>
-
-              <div class="flex justify-end">
-                <button type="submit" class="btn-ui btn-jade">Đăng tài liệu vào thư viện</button>
-              </div>
-            </form>
-          </div>
-
-          <!-- TAB 2: MANAGE LIBRARY FILES -->
-          <div id="admPanel_decks" class="admin-panel hidden space-y-3">
-            <div id="admDecksList" class="space-y-3"></div>
-          </div>
-
-          <!-- TAB 3: 2-MONTH SUBSCRIPTION CODES & VIETQR ORDERS -->
-          <div id="admPanel_subs" class="admin-panel hidden space-y-6">
-            <!-- Quick Code Generator -->
-            <form id="adminGenSubForm" class="bg-subtle p-5 rounded-2xl border border-hairline flex flex-col md:flex-row md:items-end gap-3.5">
-              <div class="flex-1">
-                <label for="genPlanSelect" class="block text-xs font-medium text-secondary mb-1">Tạo nhanh mã gói 2 tháng (60 ngày)</label>
-                <select id="genPlanSelect" class="input-ui">
-                  <option value="plan_15k">Gói Nhận File Theo Lớp (15.000đ / 2 tháng)</option>
-                  <option value="plan_30k" selected>Gói Theo Lớp + Tài Liệu Ngoài (30.000đ / 2 tháng)</option>
+                <label for="upCategory" class="block text-xs font-semibold text-secondary mb-1">Phân loại gói *</label>
+                <select id="upCategory" class="input-ui font-medium">
+                  <option value="class">Tài liệu theo lớp (Gói 15k &amp; 30k)</option>
+                  <option value="extra">Tài liệu ngoài — Chỉ Gói 30k (Không bán lẻ)</option>
                 </select>
               </div>
-              <div class="w-full md:w-44">
-                <label for="genGradeSelect" class="block text-xs font-medium text-secondary mb-1">Khối lớp</label>
-                <select id="genGradeSelect" class="input-ui">
+              <div>
+                <label for="upGrade" class="block text-xs font-semibold text-secondary mb-1">Khối lớp</label>
+                <select id="upGrade" class="input-ui">
                   <option value="Lớp 10">Lớp 10</option>
                   <option value="Lớp 11" selected>Lớp 11</option>
                   <option value="Lớp 12">Lớp 12</option>
+                  <option value="Chung">Tài liệu ngoài dùng chung mọi khối</option>
                 </select>
               </div>
-              <div class="w-full md:w-36">
-                <label for="genMaxDevices" class="block text-xs font-medium text-secondary mb-1">Giới hạn thiết bị</label>
-                <input id="genMaxDevices" type="number" min="1" max="50" value="3" class="input-ui font-mono-num">
+              <div>
+                <label for="upSubject" class="block text-xs font-semibold text-secondary mb-1">Môn học</label>
+                <input id="upSubject" type="text" class="input-ui" value="Tin học">
               </div>
-              <button type="submit" class="btn-ui btn-jade shrink-0">+ Tạo mã &amp; Copy Zalo</button>
-            </form>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div class="space-y-3">
-                <h4 class="font-semibold text-sm">Đơn khách báo chuyển khoản VietQR</h4>
-                <div id="admOrdersList" class="space-y-2.5"></div>
-              </div>
-              <div class="space-y-3">
-                <h4 class="font-semibold text-sm">Danh sách mã gói 2 tháng đã phát hành</h4>
-                <div id="admSubsList" class="space-y-2.5"></div>
+              <div>
+                <label for="upPreviewLimit" class="block text-xs font-semibold text-secondary mb-1">Số câu làm thử</label>
+                <input id="upPreviewLimit" type="number" min="1" max="30" value="5" class="input-ui font-mono-num">
               </div>
             </div>
-          </div>
 
-          <!-- TAB 4: SETTINGS -->
-          <div id="admPanel_settings" class="admin-panel hidden">
-            <form id="adminSettingsForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-4">
-              <h4 class="font-semibold text-sm">Cấu hình Tài khoản VietQR &amp; Mức giá Gói 2 Tháng</h4>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label for="setBankId" class="block text-xs font-medium text-secondary mb-1">Ngân hàng (VietQR)</label>
-                  <select id="setBankId" class="input-ui">
-                    <option value="MB">MBBank</option>
-                    <option value="VCB">Vietcombank</option>
-                    <option value="TCB">Techcombank</option>
-                    <option value="ICB">VietinBank</option>
-                    <option value="BIDV">BIDV</option>
-                    <option value="ACB">ACB</option>
-                    <option value="TPB">TPBank</option>
-                    <option value="VPB">VPBank</option>
-                    <option value="STB">Sacombank</option>
-                    <option value="VCCB">Timo / BVBank</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="setAccountNo" class="block text-xs font-medium text-secondary mb-1">Số tài khoản nhận tiền *</label>
-                  <input id="setAccountNo" type="text" required class="input-ui font-mono-num">
-                </div>
-                <div>
-                  <label for="setAccountName" class="block text-xs font-medium text-secondary mb-1">Tên chủ tài khoản (Không dấu) *</label>
-                  <input id="setAccountName" type="text" required class="input-ui uppercase">
-                </div>
-              </div>
+            <div class="flex justify-end">
+              <button type="submit" class="btn-ui btn-harmonious">Đăng tài liệu lên thư viện</button>
+            </div>
+          </form>
+        </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-hairline">
-                <div>
-                  <label for="setPlanClassPrice" class="block text-xs font-medium text-secondary mb-1">Giá Gói Theo Lớp (VNĐ)</label>
-                  <input id="setPlanClassPrice" type="number" min="1000" step="1000" class="input-ui font-mono-num">
-                </div>
-                <div>
-                  <label for="setPlanExtraPrice" class="block text-xs font-medium text-secondary mb-1">Giá Gói Lớp + Tài Liệu Ngoài (VNĐ)</label>
-                  <input id="setPlanExtraPrice" type="number" min="1000" step="1000" class="input-ui font-mono-num">
-                </div>
-                <div>
-                  <label for="setPlanDurationDays" class="block text-xs font-medium text-secondary mb-1">Thời hạn gói (Số ngày — 60 = 2 tháng)</label>
-                  <input id="setPlanDurationDays" type="number" min="7" max="365" class="input-ui font-mono-num">
-                </div>
-              </div>
+        <!-- TAB 3: DECKS LIST -->
+        <div id="admPanel_decks" class="admin-panel hidden space-y-3">
+          <div id="admDecksList" class="space-y-3"></div>
+        </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label for="setZaloUrl" class="block text-xs font-medium text-secondary mb-1">Link Zalo hỗ trợ</label>
-                  <input id="setZaloUrl" type="url" class="input-ui">
-                </div>
-                <div>
-                  <label for="setMessengerUrl" class="block text-xs font-medium text-secondary mb-1">Link Messenger</label>
-                  <input id="setMessengerUrl" type="url" class="input-ui">
-                </div>
-                <div>
-                  <label for="setAdminPassword" class="block text-xs font-medium text-secondary mb-1">Đổi mật khẩu Quản trị</label>
-                  <input id="setAdminPassword" type="text" class="input-ui font-mono-num" placeholder="Để trống nếu giữ nguyên">
-                </div>
+        <!-- TAB 4: SETTINGS -->
+        <div id="admPanel_settings" class="admin-panel hidden">
+          <form id="adminSettingsForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-4">
+            <h4 class="font-bold text-sm">Cấu hình VietQR, Giá Gói 2 Tháng &amp; Đổi Mật Khẩu Tài Khoản Admin (<code>admin</code>)</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="setBankId" class="block text-xs font-semibold text-secondary mb-1">Ngân hàng (VietQR)</label>
+                <select id="setBankId" class="input-ui">
+                  <option value="MB">MBBank</option>
+                  <option value="VCB">Vietcombank</option>
+                  <option value="TCB">Techcombank</option>
+                  <option value="ICB">VietinBank</option>
+                  <option value="BIDV">BIDV</option>
+                  <option value="ACB">ACB</option>
+                  <option value="TPB">TPBank</option>
+                  <option value="VPB">VPBank</option>
+                  <option value="STB">Sacombank</option>
+                  <option value="VCCB">Timo / BVBank</option>
+                </select>
               </div>
+              <div>
+                <label for="setAccountNo" class="block text-xs font-semibold text-secondary mb-1">Số tài khoản nhận tiền *</label>
+                <input id="setAccountNo" type="text" required class="input-ui font-mono-num">
+              </div>
+              <div>
+                <label for="setAccountName" class="block text-xs font-semibold text-secondary mb-1">Tên chủ tài khoản (Không dấu) *</label>
+                <input id="setAccountName" type="text" required class="input-ui uppercase">
+              </div>
+            </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label for="setShopName" class="block text-xs font-medium text-secondary mb-1">Tên trang web</label>
-                  <input id="setShopName" type="text" class="input-ui">
-                </div>
-                <div>
-                  <label for="setShopTagline" class="block text-xs font-medium text-secondary mb-1">Mô tả ngắn dưới tên trang</label>
-                  <input id="setShopTagline" type="text" class="input-ui">
-                </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-hairline">
+              <div>
+                <label for="setPlanClassPrice" class="block text-xs font-semibold text-secondary mb-1">Giá Gói Theo Lớp (VNĐ)</label>
+                <input id="setPlanClassPrice" type="number" min="1000" step="1000" class="input-ui font-mono-num">
               </div>
+              <div>
+                <label for="setPlanExtraPrice" class="block text-xs font-semibold text-secondary mb-1">Giá Gói Lớp + Tài Liệu Ngoài (VNĐ)</label>
+                <input id="setPlanExtraPrice" type="number" min="1000" step="1000" class="input-ui font-mono-num">
+              </div>
+              <div>
+                <label for="setPlanDurationDays" class="block text-xs font-semibold text-secondary mb-1">Thời hạn gói (Ngày — 60 = 2 tháng)</label>
+                <input id="setPlanDurationDays" type="number" min="7" max="365" class="input-ui font-mono-num">
+              </div>
+            </div>
 
-              <div class="flex justify-end">
-                <button type="submit" class="btn-ui btn-ink">Lưu cấu hình</button>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="setZaloUrl" class="block text-xs font-semibold text-secondary mb-1">Link Zalo hỗ trợ</label>
+                <input id="setZaloUrl" type="url" class="input-ui">
               </div>
-            </form>
-          </div>
+              <div>
+                <label for="setMessengerUrl" class="block text-xs font-semibold text-secondary mb-1">Link Messenger</label>
+                <input id="setMessengerUrl" type="url" class="input-ui">
+              </div>
+              <div>
+                <label for="setAdminPassword" class="block text-xs font-semibold text-secondary mb-1">Đổi mật khẩu tài khoản <code>admin</code></label>
+                <input id="setAdminPassword" type="password" class="input-ui font-mono-num" placeholder="Để trống nếu giữ nguyên">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="setShopName" class="block text-xs font-semibold text-secondary mb-1">Tên thương hiệu</label>
+                <input id="setShopName" type="text" class="input-ui">
+              </div>
+              <div>
+                <label for="setShopTagline" class="block text-xs font-semibold text-secondary mb-1">Mô tả ngắn</label>
+                <input id="setShopTagline" type="text" class="input-ui">
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="btn-ui btn-harmonious">Lưu toàn bộ cấu hình</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
   </div>
 
   <!-- TOAST -->
-  <div id="toastRegion" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-[80] max-w-sm px-4 py-3 rounded-xl bg-[#18181B] text-white text-xs sm:text-sm font-medium shadow-xl border border-white/10 opacity-0 pointer-events-none transition-opacity duration-200"></div>
+  <div id="toastRegion" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-[80] max-w-sm px-4 py-3 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200" style="background: var(--grad-harmonious);"></div>
 
   <script type="module" src="/app.js"></script>
 </body>

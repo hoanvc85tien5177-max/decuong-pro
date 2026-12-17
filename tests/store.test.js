@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createStore } from '../src/lib/store.js';
 
 async function makeTempStore() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-sub-store-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-acc-store-'));
   const store = createStore(dir);
   await store.init();
   return { store, dir };
@@ -16,124 +16,104 @@ const SAMPLE_HTML = `<!DOCTYPE html><html><head><title>Đề Tin Học 11 HK1</t
 <script>const data = {"mcq_lessons":[{"id":"b1","title":"B1","questions":[{"id":"1","label":"1","text":"Q1","options":{"A":"1","B":"2"},"key":"A","explain":"E"}]}],"tf_questions":[],"essay_questions":[]};</script>
 </body></html>`;
 
-test('store creates class and extra decks without individual retail pricing and hides subscription codes publicly', async () => {
+test('store seeds default admin account (admin / admin2027) with scrypt hash and grants admin full deck access', async () => {
   const { store, dir } = await makeTempStore();
   try {
-    const classDeck = await store.createDeck({
-      filename: 'tin11.html',
-      htmlContent: SAMPLE_HTML,
-      grade: 'Lớp 11',
-      category: 'class'
-    });
     const extraDeck = await store.createDeck({
-      filename: 'sql-nang-cao.html',
+      filename: 'extra.html',
       htmlContent: SAMPLE_HTML,
-      grade: 'Lớp 11',
+      grade: 'Lớp 12',
       category: 'extra'
     });
 
-    assert.equal(classDeck.category, 'class');
-    assert.equal(extraDeck.category, 'extra');
-    assert.equal(classDeck.price, undefined, 'Individual file purchase must not exist');
+    const badLogin = await store.loginUser('admin', 'wrongpass');
+    assert.equal(badLogin.ok, false);
 
-    const pub = await store.getPublicSettings();
-    assert.equal(pub.planClassPrice, 15000);
-    assert.equal(pub.planExtraPrice, 30000);
-    assert.equal(pub.planDurationMonths, 2);
-    assert.equal(pub.planDurationDays, 60);
-    assert.equal(pub.adminPassword, undefined);
+    const adminLogin = await store.loginUser('ADMIN', 'admin2027');
+    assert.equal(adminLogin.ok, true);
+    assert.equal(adminLogin.user.role, 'admin');
+    assert.equal(adminLogin.user.passwordHash, undefined, 'Must never leak passwordHash');
+    assert.ok(adminLogin.authToken);
+
+    // Admin account automatically accesses any class or extra deck
+    assert.equal(await store.canAccessDeck(extraDeck, adminLogin.authToken), true);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
 
-test('15k class plan unlocks only matching grade class files; 30k plan unlocks matching grade class files AND extra materials', async () => {
+test('student registers account, buys 15k or 30k plan, and order approval activates the student account directly for 2 months', async () => {
   const { store, dir } = await makeTempStore();
   try {
     const d11Class = await store.createDeck({ filename: 'tin11.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 11', category: 'class' });
     const d12Class = await store.createDeck({ filename: 'tin12.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 12', category: 'class' });
     const d11Extra = await store.createDeck({ filename: 'extra11.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 11', category: 'extra' });
-    const dCommonExtra = await store.createDeck({ filename: 'extra-chung.html', htmlContent: SAMPLE_HTML, grade: 'Chung', category: 'extra' });
 
-    await store.createSubscriptionCode({ code: 'C11-15K', planId: 'plan_15k', grade: 'Lớp 11', maxDevices: 2 });
-    await store.createSubscriptionCode({ code: 'F11-30K', planId: 'plan_30k', grade: 'Lớp 11', maxDevices: 2 });
-
-    const act15 = await store.activateSubscription('  c11-15k ');
-    assert.equal(act15.valid, true);
-    assert.equal(act15.subscription.planId, 'plan_15k');
-    assert.equal(act15.subscription.grade, 'Lớp 11');
-    assert.equal(act15.subscription.includesExtra, false);
-
-    // 15k Grade 11 token checks
-    assert.equal(await store.canAccessDeck(d11Class, act15.passToken), true, '15k unlocks Grade 11 class file');
-    assert.equal(await store.canAccessDeck(d12Class, act15.passToken), false, '15k Grade 11 must not unlock Grade 12');
-    assert.equal(await store.canAccessDeck(d11Extra, act15.passToken), false, '15k must NEVER unlock extra materials');
-    assert.equal(await store.canAccessDeck(dCommonExtra, act15.passToken), false, '15k must NEVER unlock common extra materials');
-
-    // 30k Grade 11 token checks
-    const act30 = await store.activateSubscription('F11-30K');
-    assert.equal(act30.valid, true);
-    assert.equal(act30.subscription.includesExtra, true);
-    assert.equal(await store.canAccessDeck(d11Class, act30.passToken), true);
-    assert.equal(await store.canAccessDeck(d11Extra, act30.passToken), true, '30k unlocks Grade 11 extra material');
-    assert.equal(await store.canAccessDeck(dCommonExtra, act30.passToken), true, '30k unlocks common extra material');
-    assert.equal(await store.canAccessDeck(d12Class, act30.passToken), false, '30k Grade 11 still scoped to Grade 11 class files');
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('2-month (60-day) subscription expires strictly after 60 days and enforces maxDevices', async () => {
-  const { store, dir } = await makeTempStore();
-  try {
-    const deck = await store.createDeck({ filename: 'tin11.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 11', category: 'class' });
-    await store.createSubscriptionCode({ code: 'TWO-MONTHS', planId: 'plan_30k', grade: 'Lớp 11', maxDevices: 1 });
-
-    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
-    const act = await store.activateSubscription('TWO-MONTHS', { nowMs: t0 });
-    assert.equal(act.valid, true);
-
-    // Day 59: still valid
-    const day59 = t0 + 59 * 24 * 60 * 60 * 1000;
-    assert.equal(await store.canAccessDeck(deck, act.passToken, { nowMs: day59 }), true);
-
-    // Day 60 + 1 second: expired!
-    const after60Days = t0 + 60 * 24 * 60 * 60 * 1000 + 1000;
-    assert.equal(await store.canAccessDeck(deck, act.passToken, { nowMs: after60Days }), false, 'Must expire after 2 months (60 days)');
-
-    // Second device activation rejected when maxDevices === 1
-    const secondDevice = await store.activateSubscription('TWO-MONTHS', { nowMs: t0 + 5000 });
-    assert.equal(secondDevice.valid, false);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('plan orders (15k and 30k) generate matching 2-month subscription codes upon approval and block path traversal', async () => {
-  const { store, dir } = await makeTempStore();
-  try {
-    const dExtra = await store.createDeck({ filename: 'extra.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 12', category: 'extra' });
-
-    const order = await store.createOrder({
-      planId: 'plan_30k',
-      grade: 'Lớp 12',
-      buyerName: 'Lê Hoàng Minh',
-      buyerContact: '0911222333',
-      transferNote: 'GOI30K L12 MINH'
+    // 1. Student registers account
+    const reg = await store.registerUser({
+      username: 'MinhKhoi11',
+      password: 'password123',
+      displayName: 'Trần Minh Khôi',
+      defaultGrade: 'Lớp 11'
     });
-    assert.equal(order.amount, 30000);
-    assert.equal(order.planId, 'plan_30k');
-    assert.equal(order.grade, 'Lớp 12');
+    assert.equal(reg.ok, true);
+    assert.equal(reg.user.username, 'minhkhoi11');
+    assert.equal(reg.user.role, 'user');
 
-    const approved = await store.approveOrder(order.id);
-    assert.ok(approved.generatedCode);
+    // Duplicate registration blocked
+    await assert.rejects(() =>
+      store.registerUser({ username: 'minhkhoi11', password: '123456', displayName: 'Dup' })
+    );
 
-    const act = await store.activateSubscription(approved.generatedCode);
+    // Before buying a plan, account cannot open full decks
+    assert.equal(await store.canAccessDeck(d11Class, reg.authToken), false);
+
+    // 2. Student submits order for 15k Class Plan bound to their userId
+    const ord15 = await store.createOrder({
+      userId: reg.user.id,
+      planId: 'plan_15k',
+      grade: 'Lớp 11',
+      buyerContact: '0901234567'
+    });
+    assert.equal(ord15.amount, 15000);
+    assert.equal(ord15.username, 'minhkhoi11');
+
+    // 3. Admin approves order -> Student account is IMMEDIATELY activated (even on a brand-new login token!)
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    const approved15 = await store.approveOrder(ord15.id, { nowMs: t0 });
+    assert.equal(approved15.accountActivated, true);
+
+    const freshLogin = await store.loginUser('minhkhoi11', 'password123');
+    assert.equal(freshLogin.user.activeSubscriptions.length, 1);
+    assert.equal(await store.canAccessDeck(d11Class, freshLogin.authToken, { nowMs: t0 + 1000 }), true);
+    assert.equal(await store.canAccessDeck(d12Class, freshLogin.authToken, { nowMs: t0 + 1000 }), false);
+    assert.equal(await store.canAccessDeck(d11Extra, freshLogin.authToken, { nowMs: t0 + 1000 }), false, '15k plan must not open Extra materials');
+
+    // Strict 2-month (60-day) expiration check on user account subscription
+    const after60Days = t0 + 60 * 24 * 60 * 60 * 1000 + 1000;
+    assert.equal(await store.canAccessDeck(d11Class, freshLogin.authToken, { nowMs: after60Days }), false, 'Account plan must expire after 60 days');
+
+    // 4. Admin grants 30k Class + Extra plan directly to student account
+    await store.grantPlanToUser(reg.user.id, { planId: 'plan_30k', grade: 'Lớp 11', nowMs: t0 });
+    assert.equal(await store.canAccessDeck(d11Extra, freshLogin.authToken, { nowMs: t0 + 5000 }), true, '30k plan on account unlocks Extra materials');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('logged-in student redeeming a gift/promo code binds the 2-month plan permanently to their account', async () => {
+  const { store, dir } = await makeTempStore();
+  try {
+    const extraDeck = await store.createDeck({ filename: 'extra.html', htmlContent: SAMPLE_HTML, grade: 'Lớp 11', category: 'extra' });
+    const reg = await store.registerUser({ username: 'lananh', password: '123456', displayName: 'Lan Anh' });
+    await store.createSubscriptionCode({ code: 'GIFT30-11', planId: 'plan_30k', grade: 'Lớp 11', maxDevices: 1 });
+
+    const act = await store.activateSubscription('gift30-11', { userId: reg.user.id });
     assert.equal(act.valid, true);
-    assert.equal(await store.canAccessDeck(dExtra, act.passToken), true);
 
-    const dash = await store.getAdminDashboard();
-    assert.equal(dash.stats.totalRevenue, 30000);
+    // Logging in from another device later still has full 30k access on the account!
+    const secondDeviceLogin = await store.loginUser('lananh', '123456');
+    assert.equal(await store.canAccessDeck(extraDeck, secondDeviceLogin.authToken), true);
     assert.equal(await store.getDeckHtml('../../package.json'), null);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
