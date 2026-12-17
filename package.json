@@ -1,0 +1,10 @@
+{
+  "name": "decuong-tet-shop",
+  "version": "1.0.0",
+  "description": "ĐềCươngPro (Tết Edition) - Nền tảng thương mại số đăng bán & luyện đề cương HTML tương tác",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  }
+}
