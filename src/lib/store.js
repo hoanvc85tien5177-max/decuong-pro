@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { analyzeQuizHtml } from './htmlParser.js';
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+const TWO_MONTHS_DAYS = 60;
 
 function normalizeCode(raw = '') {
   return String(raw).trim().toUpperCase();
@@ -13,33 +14,57 @@ function makeId(prefix = 'dk') {
   return `${prefix}_${crypto.randomBytes(5).toString('hex')}`;
 }
 
-function signPassToken(scope, secret) {
-  const payload = Buffer.from(JSON.stringify({ scope, iat: Date.now() }), 'utf8').toString('base64url');
+function signSubscriptionToken(payloadObj, secret) {
+  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-function verifyPassTokenWithSecret(deckId, token, secret) {
-  if (typeof token !== 'string' || !token.includes('.')) return false;
+function verifySignedPayload(token, secret) {
+  if (typeof token !== 'string' || !token.includes('.')) return null;
   const [payload, sig] = token.split('.');
-  if (!payload || !sig) return false;
+  if (!payload || !sig) return null;
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   const bufA = Buffer.from(sig);
   const bufB = Buffer.from(expected);
   if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-    return false;
+    return null;
   }
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return parsed.scope === '*' || parsed.scope === deckId;
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
-    return false;
+    return null;
   }
 }
 
 function toPublicDeck(deck) {
-  const { unlockCodes, fileName, ...rest } = deck;
-  return rest;
+  const { fileName, price, originalPrice, unlockCodes, ...rest } = deck;
+  return {
+    ...rest,
+    category: deck.category === 'extra' ? 'extra' : 'class'
+  };
+}
+
+export function getPlanInfo(planId, settings = {}) {
+  const durationDays = Number(settings.planDurationDays || TWO_MONTHS_DAYS);
+  if (planId === 'plan_30k') {
+    return {
+      planId: 'plan_30k',
+      name: 'Gói Theo Lớp + Tài Liệu Ngoài',
+      price: Number(settings.planExtraPrice ?? 30000),
+      includesExtra: true,
+      durationMonths: Number(settings.planDurationMonths || 2),
+      durationDays
+    };
+  }
+  return {
+    planId: 'plan_15k',
+    name: 'Gói Nhận File Theo Lớp',
+    price: Number(settings.planClassPrice ?? 15000),
+    includesExtra: false,
+    durationMonths: Number(settings.planDurationMonths || 2),
+    durationDays
+  };
 }
 
 export function createStore(dataDir) {
@@ -57,33 +82,53 @@ export function createStore(dataDir) {
     return {
       settings: {
         shopName: 'ĐềCươngPro',
-        shopTagline: 'Kho Đề Luyện Thi Tương Tác Chấm Ngay • Săn 9+ Ăn Tết Ngon',
-        campaignBanner: 'Lì Xì Đầu Xuân: Mua Combo VIP Mở Khóa Toàn Bộ Kho Đề Giảm 45%',
+        shopTagline: 'Thư viện đề cương & tài liệu tương tác theo khối lớp',
+        planClassPrice: 15000,
+        planExtraPrice: 30000,
+        planDurationMonths: 2,
+        planDurationDays: TWO_MONTHS_DAYS,
         bankId: 'MB',
         bankName: 'MBBank',
         accountNo: '0999888777',
         accountName: 'CHU SHOP DE CUONG PRO',
         zaloUrl: 'https://zalo.me/0900000000',
         messengerUrl: 'https://m.me/decuongpro',
-        contactPhone: '0900.000.000',
-        vipComboTitle: 'Combo VIP Toàn Kho Đề Ôn Thi & Đón Tết',
-        vipComboPrice: 49000,
-        vipComboOriginalPrice: 99000,
-        vipComboCode: 'VIPTET2027',
-        vipIssuedCodes: [],
         adminPassword: process.env.ADMIN_PASSWORD || 'tet2027',
         hmacSecret: crypto.randomBytes(32).toString('hex')
       },
       decks: [],
+      subscriptionCodes: [],
       orders: [],
       customRequests: []
     };
   }
 
+  function normalizeDbShape(db) {
+    const def = defaultDb();
+    db.settings = { ...def.settings, ...(db.settings || {}) };
+    db.settings.planClassPrice = Number(db.settings.planClassPrice ?? 15000);
+    db.settings.planExtraPrice = Number(db.settings.planExtraPrice ?? 30000);
+    db.settings.planDurationMonths = Number(db.settings.planDurationMonths ?? 2);
+    db.settings.planDurationDays = Number(db.settings.planDurationDays ?? TWO_MONTHS_DAYS);
+    db.decks = Array.isArray(db.decks)
+      ? db.decks.map((d) => {
+          const { price, originalPrice, unlockCodes, ...clean } = d;
+          return {
+            ...clean,
+            category: d.category === 'extra' ? 'extra' : 'class'
+          };
+        })
+      : [];
+    db.subscriptionCodes = Array.isArray(db.subscriptionCodes) ? db.subscriptionCodes : [];
+    db.orders = Array.isArray(db.orders) ? db.orders : [];
+    db.customRequests = Array.isArray(db.customRequests) ? db.customRequests : [];
+    return db;
+  }
+
   async function readDb() {
     try {
       const txt = await fs.readFile(dbPath, 'utf8');
-      return JSON.parse(txt);
+      return normalizeDbShape(JSON.parse(txt));
     } catch {
       const fresh = defaultDb();
       await writeDb(fresh);
@@ -101,6 +146,19 @@ export function createStore(dataDir) {
       await fs.copyFile(tmp, dbPath);
       await fs.unlink(tmp).catch(() => {});
     }
+  }
+
+  function evaluateDeckAccess(deck, tokenPayload) {
+    if (!deck || !tokenPayload) return false;
+    const isExtra = deck.category === 'extra';
+    if (isExtra && !tokenPayload.includesExtra) {
+      return false;
+    }
+    if (tokenPayload.grade === 'ALL') return true;
+    if (isExtra && (deck.grade === 'Chung' || deck.grade === 'THPT')) {
+      return true;
+    }
+    return tokenPayload.grade === deck.grade;
   }
 
   return {
@@ -132,31 +190,9 @@ export function createStore(dataDir) {
         const filename = String(input?.filename || 'deck.html');
         const meta = analyzeQuizHtml(htmlContent, filename);
         const id = makeId('deck');
-        const price = Math.max(0, Math.round(Number(input?.price ?? 0)));
-        const originalPrice = Math.max(price, Math.round(Number(input?.originalPrice ?? (price > 0 ? Math.round(price * 1.8) : 0))));
+        const category = input?.category === 'extra' ? 'extra' : 'class';
         const previewLimit = Math.max(1, Math.min(30, Math.round(Number(input?.previewLimit ?? 5))));
-
-        const rawCodes = Array.isArray(input?.unlockCodes)
-          ? input.unlockCodes
-          : typeof input?.unlockCodes === 'string' && input.unlockCodes.trim()
-            ? input.unlockCodes.split(/[,;\n]+/)
-            : [];
-
-        const unlockCodes = rawCodes
-          .map((c) => (typeof c === 'string' ? { code: normalizeCode(c), maxUses: null, usedCount: 0 } : {
-            code: normalizeCode(c.code),
-            maxUses: c.maxUses ?? null,
-            usedCount: Number(c.usedCount ?? 0)
-          }))
-          .filter((c) => c.code.length >= 3);
-
-        if (price > 0 && unlockCodes.length === 0) {
-          unlockCodes.push({
-            code: `DC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-            maxUses: null,
-            usedCount: 0
-          });
-        }
+        const resolvedGrade = String(input?.grade || meta.grade || 'Lớp 11').trim();
 
         const deck = {
           id,
@@ -164,21 +200,22 @@ export function createStore(dataDir) {
           title: String(input?.title || meta.title).trim(),
           subtitle: String(input?.subtitle || meta.subtitle).trim(),
           subject: String(input?.subject || meta.subject).trim(),
-          grade: String(input?.grade || meta.grade).trim(),
+          grade: resolvedGrade,
+          category,
           schemaType: meta.schemaType,
           mcqCount: meta.mcqCount,
           tfCount: meta.tfCount,
           tfItemCount: meta.tfItemCount,
           essayCount: meta.essayCount,
           totalQuestions: meta.totalQuestions,
-          price,
-          originalPrice,
           previewLimit,
-          badge: String(input?.badge || (price === 0 ? 'Miễn phí 0đ' : 'Đề VIP Tương Tác')).trim(),
-          featured: Boolean(input?.featured ?? price > 0),
+          badge: String(
+            input?.badge ||
+              (category === 'extra' ? 'Tài liệu ngoài • Gói 30k' : `Tài liệu ${resolvedGrade}`)
+          ).trim(),
+          featured: Boolean(input?.featured ?? false),
           views: Number(input?.views ?? 0),
-          unlocks: Number(input?.unlocks ?? 0),
-          unlockCodes,
+          downloads: Number(input?.downloads ?? 0),
           createdAt: new Date().toISOString()
         };
 
@@ -198,15 +235,14 @@ export function createStore(dataDir) {
         if (idx === -1) return null;
 
         const cur = db.decks[idx];
-        const nextPrice = patch.price !== undefined ? Math.max(0, Math.round(Number(patch.price))) : cur.price;
+        const nextCat = patch.category !== undefined ? (patch.category === 'extra' ? 'extra' : 'class') : cur.category;
         const updated = {
           ...cur,
           title: patch.title !== undefined ? String(patch.title).trim() : cur.title,
           subtitle: patch.subtitle !== undefined ? String(patch.subtitle).trim() : cur.subtitle,
           subject: patch.subject !== undefined ? String(patch.subject).trim() : cur.subject,
           grade: patch.grade !== undefined ? String(patch.grade).trim() : cur.grade,
-          price: nextPrice,
-          originalPrice: patch.originalPrice !== undefined ? Math.max(nextPrice, Math.round(Number(patch.originalPrice))) : cur.originalPrice,
+          category: nextCat,
           previewLimit: patch.previewLimit !== undefined ? Math.max(1, Math.min(30, Math.round(Number(patch.previewLimit)))) : cur.previewLimit,
           badge: patch.badge !== undefined ? String(patch.badge).trim() : cur.badge,
           featured: patch.featured !== undefined ? Boolean(patch.featured) : cur.featured
@@ -231,19 +267,20 @@ export function createStore(dataDir) {
       });
     },
 
-    async getDeckHtml(id, { countView = false } = {}) {
+    async getDeckHtml(id, { countView = false, countDownload = false } = {}) {
       if (!SAFE_ID_RE.test(String(id))) return null;
       const db = await readDb();
       const deck = db.decks.find((d) => d.id === id);
       if (!deck) return null;
       try {
         const html = await fs.readFile(path.join(uploadsDir, `${id}.html`), 'utf8');
-        if (countView) {
+        if (countView || countDownload) {
           await withLock(async () => {
             const fresh = await readDb();
             const d = fresh.decks.find((x) => x.id === id);
             if (d) {
-              d.views = (d.views || 0) + 1;
+              if (countView) d.views = (d.views || 0) + 1;
+              if (countDownload) d.downloads = (d.downloads || 0) + 1;
               await writeDb(fresh);
             }
           });
@@ -254,139 +291,172 @@ export function createStore(dataDir) {
       }
     },
 
-    async generateUnlockCode(deckId, options = {}) {
-      if (!SAFE_ID_RE.test(String(deckId))) return null;
+    async createSubscriptionCode(options = {}) {
       return withLock(async () => {
         const db = await readDb();
-        const deck = db.decks.find((d) => d.id === deckId);
-        if (!deck) return null;
+        const plan = getPlanInfo(options.planId, db.settings);
+        const grade = String(options.grade || 'Lớp 11').trim();
+        const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
+        const code = normalizeCode(options.code || `${prefix}-${crypto.randomBytes(3).toString('hex')}`);
+        const maxDevices = options.maxDevices !== undefined && options.maxDevices !== null ? Math.max(1, Number(options.maxDevices)) : 3;
+        const durationDays = Math.max(1, Number(options.durationDays || plan.durationDays || TWO_MONTHS_DAYS));
 
-        const code = normalizeCode(options.code || `TET-${crypto.randomBytes(3).toString('hex')}`);
-        const maxUses = options.maxUses !== undefined && options.maxUses !== null ? Math.max(1, Number(options.maxUses)) : null;
+        const entry = {
+          id: makeId('sub'),
+          code,
+          planId: plan.planId,
+          planName: plan.name,
+          grade,
+          includesExtra: plan.includesExtra,
+          durationDays,
+          maxDevices,
+          usedDevices: 0,
+          activatedAt: null,
+          expiresAt: null,
+          note: String(options.note || '').trim(),
+          createdAt: new Date().toISOString()
+        };
 
-        const entry = { code, maxUses, usedCount: 0, createdAt: new Date().toISOString() };
-        deck.unlockCodes = Array.isArray(deck.unlockCodes) ? deck.unlockCodes.filter((c) => c.code !== code) : [];
-        deck.unlockCodes.push(entry);
+        db.subscriptionCodes = db.subscriptionCodes.filter((c) => c.code !== code);
+        db.subscriptionCodes.unshift(entry);
         await writeDb(db);
         return entry;
       });
     },
 
-    async verifyUnlockCode(deckId, rawCode, { consume = false } = {}) {
+    async deleteSubscriptionCode(rawCode) {
       return withLock(async () => {
-        const db = await readDb();
         const code = normalizeCode(rawCode);
+        const db = await readDb();
+        const before = db.subscriptionCodes.length;
+        db.subscriptionCodes = db.subscriptionCodes.filter((c) => c.code !== code);
+        if (db.subscriptionCodes.length === before) return false;
+        await writeDb(db);
+        return true;
+      });
+    },
 
-        // Allow wildcard VIP verification even with deckId === 'VIP_COMBO'
-        const masterVip = normalizeCode(db.settings.vipComboCode);
-        if (code && masterVip && code === masterVip) {
-          if (consume && SAFE_ID_RE.test(String(deckId))) {
-            const d = db.decks.find((x) => x.id === deckId);
-            if (d) {
-              d.unlocks = (d.unlocks || 0) + 1;
-              await writeDb(db);
-            }
-          }
-          return {
-            valid: true,
-            accessType: 'vip_combo',
-            passToken: signPassToken('*', db.settings.hmacSecret)
-          };
-        }
-
-        const issuedVipList = Array.isArray(db.settings.vipIssuedCodes) ? db.settings.vipIssuedCodes : [];
-        const issuedVip = issuedVipList.find((c) => c.code === code);
-        if (issuedVip) {
-          if (issuedVip.maxUses !== null && issuedVip.usedCount >= issuedVip.maxUses) {
-            return { valid: false, reason: 'Mã VIP này đã hết lượt kích hoạt' };
-          }
-          if (consume) {
-            issuedVip.usedCount += 1;
-            await writeDb(db);
-          }
-          return {
-            valid: true,
-            accessType: 'vip_combo',
-            passToken: signPassToken('*', db.settings.hmacSecret)
-          };
-        }
-
-        if (!SAFE_ID_RE.test(String(deckId))) {
-          return { valid: false, reason: 'Không tìm thấy đề' };
-        }
-        const deck = db.decks.find((d) => d.id === deckId);
-        if (!deck) {
-          return { valid: false, reason: 'Không tìm thấy đề' };
-        }
-
-        if (deck.price === 0) {
-          return {
-            valid: true,
-            accessType: 'free',
-            passToken: signPassToken(deck.id, db.settings.hmacSecret)
-          };
-        }
-
+    async activateSubscription(rawCode, { nowMs = Date.now() } = {}) {
+      return withLock(async () => {
+        const code = normalizeCode(rawCode);
         if (!code) {
-          return { valid: false, reason: 'Vui lòng nhập mã mở khóa' };
+          return { valid: false, reason: 'Vui lòng nhập mã kích hoạt gói' };
+        }
+        const db = await readDb();
+        const entry = db.subscriptionCodes.find((c) => c.code === code);
+        if (!entry) {
+          return { valid: false, reason: 'Mã kích hoạt không tồn tại hoặc chưa chính xác' };
         }
 
-        const matched = (deck.unlockCodes || []).find((c) => c.code === code);
-        if (!matched) {
-          return { valid: false, reason: 'Mã mở khóa không chính xác' };
+        if (entry.expiresAt && nowMs >= Date.parse(entry.expiresAt)) {
+          return { valid: false, reason: 'Gói 2 tháng của mã này đã hết thời hạn sử dụng' };
         }
 
-        if (matched.maxUses !== null && matched.usedCount >= matched.maxUses) {
-          return { valid: false, reason: 'Mã mở khóa này đã hết số lượt kích hoạt' };
+        if (entry.maxDevices !== null && entry.usedDevices >= entry.maxDevices) {
+          return { valid: false, reason: 'Mã gói này đã kích hoạt đủ số thiết bị cho phép' };
         }
 
-        if (consume) {
-          matched.usedCount = (matched.usedCount || 0) + 1;
-          deck.unlocks = (deck.unlocks || 0) + 1;
-          await writeDb(db);
+        if (!entry.activatedAt || !entry.expiresAt) {
+          entry.activatedAt = new Date(nowMs).toISOString();
+          entry.expiresAt = new Date(nowMs + entry.durationDays * 24 * 60 * 60 * 1000).toISOString();
         }
 
+        entry.usedDevices = (entry.usedDevices || 0) + 1;
+        await writeDb(db);
+
+        const expMs = Date.parse(entry.expiresAt);
+        const tokenPayload = {
+          subCode: entry.code,
+          planId: entry.planId,
+          planName: entry.planName,
+          grade: entry.grade,
+          includesExtra: Boolean(entry.includesExtra),
+          durationDays: entry.durationDays,
+          iat: nowMs,
+          exp: expMs
+        };
+
+        const passToken = signSubscriptionToken(tokenPayload, db.settings.hmacSecret);
         return {
           valid: true,
-          accessType: 'deck_code',
-          passToken: signPassToken(deck.id, db.settings.hmacSecret)
+          passToken,
+          subscription: {
+            code: entry.code,
+            planId: entry.planId,
+            planName: entry.planName,
+            grade: entry.grade,
+            includesExtra: Boolean(entry.includesExtra),
+            durationDays: entry.durationDays,
+            activatedAt: entry.activatedAt,
+            expiresAt: entry.expiresAt
+          }
         };
       });
     },
 
-    async verifyPassToken(deckId, passToken) {
+    async inspectPassToken(passToken, { nowMs = Date.now() } = {}) {
       const db = await readDb();
-      return verifyPassTokenWithSecret(deckId, passToken, db.settings.hmacSecret);
+      const payload = verifySignedPayload(passToken, db.settings.hmacSecret);
+      if (!payload) return { active: false };
+      if (!payload.exp || nowMs >= payload.exp) {
+        return { active: false, expired: true };
+      }
+      // Verify code was not revoked by Admin
+      if (payload.subCode) {
+        const exists = db.subscriptionCodes.some((c) => c.code === payload.subCode);
+        if (!exists) return { active: false, revoked: true };
+      }
+      const remainingDays = Math.max(1, Math.ceil((payload.exp - nowMs) / (24 * 60 * 60 * 1000)));
+      return {
+        active: true,
+        planId: payload.planId,
+        planName: payload.planName,
+        grade: payload.grade,
+        includesExtra: Boolean(payload.includesExtra),
+        expiresAt: new Date(payload.exp).toISOString(),
+        remainingDays
+      };
+    },
+
+    async canAccessDeck(deckOrId, passToken, { nowMs = Date.now() } = {}) {
+      if (!passToken) return false;
+      const db = await readDb();
+      const deck =
+        typeof deckOrId === 'string'
+          ? db.decks.find((d) => d.id === deckOrId)
+          : deckOrId;
+      if (!deck) return false;
+
+      const payload = verifySignedPayload(passToken, db.settings.hmacSecret);
+      if (!payload || !payload.exp || nowMs >= payload.exp) return false;
+      if (payload.subCode && !db.subscriptionCodes.some((c) => c.code === payload.subCode)) {
+        return false;
+      }
+      return evaluateDeckAccess(deck, payload);
     },
 
     async createOrder(input) {
       return withLock(async () => {
         const db = await readDb();
-        const isCombo = input?.deckId === 'VIP_COMBO';
-        let deckTitle = db.settings.vipComboTitle;
-        let expectedAmount = db.settings.vipComboPrice;
-
-        if (!isCombo) {
-          const deck = db.decks.find((d) => d.id === input?.deckId);
-          if (!deck) throw new Error('Đề không tồn tại');
-          deckTitle = deck.title;
-          expectedAmount = deck.price;
-        }
-
+        const plan = getPlanInfo(input?.planId, db.settings);
+        const grade = String(input?.grade || 'Lớp 11').trim();
         const buyerName = String(input?.buyerName || '').trim();
         const buyerContact = String(input?.buyerContact || '').trim();
         if (!buyerName || !buyerContact) {
-          throw new Error('Vui lòng nhập tên và Zalo/SĐT để nhận mã mở khóa');
+          throw new Error('Vui lòng nhập Họ tên và Zalo/SĐT để nhận mã kích hoạt gói');
         }
 
         const order = {
           id: makeId('ord'),
-          deckId: isCombo ? 'VIP_COMBO' : input.deckId,
-          deckTitle,
+          planId: plan.planId,
+          planTitle: `${plan.name} (${grade}) • ${plan.durationMonths} tháng`,
+          grade,
+          includesExtra: plan.includesExtra,
+          durationDays: plan.durationDays,
           buyerName,
           buyerContact,
           transferNote: String(input?.transferNote || '').trim(),
-          amount: Number(input?.amount ?? expectedAmount) || expectedAmount,
+          amount: plan.price,
           status: 'pending',
           generatedCode: null,
           createdAt: new Date().toISOString()
@@ -408,30 +478,25 @@ export function createStore(dataDir) {
           return { order, generatedCode: order.generatedCode };
         }
 
-        const generatedCode = `TET-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const plan = getPlanInfo(order.planId, db.settings);
+        const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
+        const generatedCode = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-        if (order.deckId === 'VIP_COMBO') {
-          db.settings.vipIssuedCodes = Array.isArray(db.settings.vipIssuedCodes) ? db.settings.vipIssuedCodes : [];
-          db.settings.vipIssuedCodes.push({
-            code: generatedCode,
-            maxUses: 5,
-            usedCount: 0,
-            orderId: order.id,
-            createdAt: new Date().toISOString()
-          });
-        } else {
-          const deck = db.decks.find((d) => d.id === order.deckId);
-          if (deck) {
-            deck.unlockCodes = Array.isArray(deck.unlockCodes) ? deck.unlockCodes : [];
-            deck.unlockCodes.push({
-              code: generatedCode,
-              maxUses: 3,
-              usedCount: 0,
-              orderId: order.id,
-              createdAt: new Date().toISOString()
-            });
-          }
-        }
+        db.subscriptionCodes.unshift({
+          id: makeId('sub'),
+          code: generatedCode,
+          planId: plan.planId,
+          planName: plan.name,
+          grade: order.grade || 'Lớp 11',
+          includesExtra: plan.includesExtra,
+          durationDays: plan.durationDays,
+          maxDevices: 3,
+          usedDevices: 0,
+          activatedAt: null,
+          expiresAt: null,
+          note: `Đơn #${order.id.slice(-5).toUpperCase()} - ${order.buyerName}`,
+          createdAt: new Date().toISOString()
+        });
 
         order.status = 'approved';
         order.generatedCode = generatedCode;
@@ -447,7 +512,7 @@ export function createStore(dataDir) {
         const contact = String(input?.contact || '').trim();
         const subject = String(input?.subject || '').trim();
         if (!name || !contact || !subject) {
-          throw new Error('Vui lòng điền Họ tên, Zalo/SĐT và Môn học cần làm đề');
+          throw new Error('Vui lòng điền Họ tên, Zalo/SĐT và Môn học');
         }
 
         const db = await readDb();
@@ -457,7 +522,6 @@ export function createStore(dataDir) {
           contact,
           subject,
           questionCount: Math.max(1, Number(input?.questionCount || 50)),
-          budget: String(input?.budget || '50.000đ – 150.000đ').trim(),
           note: String(input?.note || '').trim(),
           status: 'new',
           createdAt: new Date().toISOString()
@@ -468,27 +532,9 @@ export function createStore(dataDir) {
       });
     },
 
-    async updateCustomRequestStatus(reqId, status) {
-      if (!SAFE_ID_RE.test(String(reqId))) return null;
-      return withLock(async () => {
-        const db = await readDb();
-        const item = db.customRequests.find((r) => r.id === reqId);
-        if (!item) return null;
-        item.status = String(status || 'contacted');
-        await writeDb(db);
-        return item;
-      });
-    },
-
     async getPublicSettings() {
       const db = await readDb();
-      const {
-        adminPassword,
-        hmacSecret,
-        vipComboCode,
-        vipIssuedCodes,
-        ...publicSettings
-      } = db.settings;
+      const { adminPassword, hmacSecret, ...publicSettings } = db.settings;
       return publicSettings;
     },
 
@@ -498,21 +544,24 @@ export function createStore(dataDir) {
       const totalRevenue = approvedOrdersList.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
       const pendingOrders = db.orders.filter((o) => o.status === 'pending').length;
       const totalViews = db.decks.reduce((sum, d) => sum + (d.views || 0), 0);
-      const totalUnlocks = db.decks.reduce((sum, d) => sum + (d.unlocks || 0), 0);
+      const totalDownloads = db.decks.reduce((sum, d) => sum + (d.downloads || 0), 0);
       const { hmacSecret, ...safeSettings } = db.settings;
 
       return {
         stats: {
           totalDecks: db.decks.length,
+          classDecks: db.decks.filter((d) => d.category !== 'extra').length,
+          extraDecks: db.decks.filter((d) => d.category === 'extra').length,
           totalRevenue,
           approvedOrders: approvedOrdersList.length,
           pendingOrders,
-          newCustomRequests: db.customRequests.filter((r) => r.status === 'new').length,
+          activeCodes: db.subscriptionCodes.length,
           totalViews,
-          totalUnlocks
+          totalDownloads
         },
         settings: safeSettings,
         decks: db.decks.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        subscriptionCodes: db.subscriptionCodes,
         orders: db.orders,
         customRequests: db.customRequests
       };
@@ -524,26 +573,22 @@ export function createStore(dataDir) {
         const allowed = [
           'shopName',
           'shopTagline',
-          'campaignBanner',
+          'planClassPrice',
+          'planExtraPrice',
+          'planDurationMonths',
+          'planDurationDays',
           'bankId',
           'bankName',
           'accountNo',
           'accountName',
           'zaloUrl',
           'messengerUrl',
-          'contactPhone',
-          'vipComboTitle',
-          'vipComboPrice',
-          'vipComboOriginalPrice',
-          'vipComboCode',
           'adminPassword'
         ];
         for (const key of allowed) {
           if (patch[key] !== undefined) {
-            if (key === 'vipComboPrice' || key === 'vipComboOriginalPrice') {
-              db.settings[key] = Math.max(0, Math.round(Number(patch[key])));
-            } else if (key === 'vipComboCode') {
-              db.settings[key] = normalizeCode(patch[key]);
+            if (['planClassPrice', 'planExtraPrice', 'planDurationMonths', 'planDurationDays'].includes(key)) {
+              db.settings[key] = Math.max(1, Math.round(Number(patch[key])));
             } else if (key === 'adminPassword') {
               const trimmed = String(patch[key]).trim();
               if (trimmed.length >= 4) db.settings[key] = trimmed;

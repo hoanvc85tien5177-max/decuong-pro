@@ -1,28 +1,23 @@
-# ĐềCươngPro (Tết Edition) — Nền Tảng Bán & Luyện Đề Cương HTML Tương Tác
+# ĐềCươngPro — Thư Viện Đề Cương & Tài Liệu Tương Tác Theo Khối Lớp
 
-Ứng dụng web thương mại số gọn nhẹ giúp bạn tải các file đề cương/khảo bài `.html` tương tác lên bán hoặc chia sẻ miễn phí, thu tiền trực tiếp qua **VietQR** và nhận đặt làm đề theo yêu cầu dịp ôn thi & Tết.
+Nền tảng web chia sẻ và kinh doanh tài liệu học tập tương tác định dạng `.html` với giao diện tinh tế, nhẹ nhàng và cơ chế **Gói Học Tập 2 Tháng (60 ngày)** — không bán riêng lẻ từng tài liệu.
 
-## 1. Chạy nhanh trên máy tính Windows
-- Nháy đúp file **`Chay-Web-DeCuongPro.bat`**, hoặc mở Terminal tại thư mục dự án chạy:
-  ```powershell
-  npm start
-  ```
-- Mở trình duyệt tại: **http://127.0.0.1:3456**
-- Mật khẩu vào **Admin Studio** lần đầu: `tet2027` *(vào tab số 4 trong Admin Studio để đổi mật khẩu và điền Số tài khoản VietQR + Zalo thật của bạn)*.
-- Mã mở khóa thử nghiệm có sẵn:
-  - Đề **Tin Học 11 HK1**: `TET2027`
-  - Mã **Combo VIP Toàn Kho Đề**: `VIPTET2027`
+## 1. Mô hình 2 Gói Đăng Ký (Hiệu lực 2 tháng = 60 ngày)
+1. **Gói Nhận File Theo Lớp — `15.000đ / 2 tháng`**
+   - Học sinh chọn khối lớp của mình (`Lớp 10`, `Lớp 11`, hoặc `Lớp 12`).
+   - Mở toàn bộ & tải file `.html` của tất cả **Tài liệu theo lớp** thuộc khối lớp đã chọn trong 60 ngày (bao gồm mọi file mới cập nhật).
+   - *Không bao gồm chuyên mục Tài liệu ngoài.*
+2. **Gói Theo Lớp + Tài Liệu Ngoài — `30.000đ / 2 tháng`**
+   - Bao gồm toàn bộ quyền lợi **Gói Theo Lớp** của khối lớp đã chọn.
+   - **Mở khóa độc quyền kho Tài Liệu Ngoài** (chuyên đề mở rộng, nâng cao, bẫy đề thi — chỉ đi kèm gói 30k, không bán riêng lẻ).
 
-## 2. Điểm mạnh bảo mật & chốt đơn
-- **Làm thử 5 câu thật nhưng không lộ source gốc:** File `.html` gốc lưu trong thư mục riêng `data/uploads/` (không nằm trong `public/`). Khi khách bấm *Làm thử*, máy chủ tự động cắt JSON chỉ gửi 5 câu đầu tiên — mở DevTools cũng không thể lấy trộm phần còn lại của đề trả phí.
-- **Kéo-thả `.html` tự động bóc tách:** Kéo bất kỳ file `.html` tương tự nào vào Admin Studio, hệ thống tự nhận diện Tên đề, Môn học, Khối lớp và đếm số câu Trắc nghiệm / Đúng-Sai / Tự luận.
-- **3 luồng kiếm tiền:** Bán lẻ từng đề qua VietQR, bán gói Combo VIP mở toàn kho, và form nhận chuyển đề Word/PDF sang HTML tương tác (50k–150k/đề).
+## 2. Chạy nhanh trên máy tính Windows
+- Nháy đúp file **`Chay-Web-DeCuongPro.bat`** (hoặc chạy `npm start`) rồi mở **http://127.0.0.1:3456**.
+- **Mật khẩu Quản trị (`Quản trị` góc phải trên):** `tet2027` *(vào tab số 4 để đổi mật khẩu và điền Số tài khoản VietQR, Zalo thật của bạn)*.
+- **Mã kích hoạt 2 tháng có sẵn để bạn test ngay:**
+  - `LOP11-15K`: Gói Nhận File Lớp 11 (`15.000đ`, 2 tháng) — mở được các đề Lớp 11, chặn mục *Tài liệu ngoài*.
+  - `FULL11-30K`: Gói Lớp 11 + Tài Liệu Ngoài (`30.000đ`, 2 tháng) — mở được toàn bộ đề Lớp 11 **và** kho *Tài liệu ngoài*.
 
-## 3. Đưa lên mạng Internet (Deploy kiếm tiền thật)
-Dự án dùng 100% Node.js 20 chuẩn, không phụ thuộc thư viện C++ nên deploy cực dễ lên **Render.com**, **Railway.app**, **Fly.io** hoặc **VPS Ubuntu**:
-- **Build Command:** *(để trống hoặc `npm test`)*
+## 3. Đưa lên mạng Internet (Render / Railway / VPS)
 - **Start Command:** `HOST=0.0.0.0 PORT=$PORT npm start`
-- **Biến môi trường khuyên dùng:**
-  - `HOST=0.0.0.0`
-  - `ADMIN_PASSWORD=<mật-khẩu-riêng-của-bạn>`
-  - `DATA_DIR=/var/data` *(gắn Persistent Disk / Volume để giữ dữ liệu khi restart)*
+- **Biến môi trường:** `HOST=0.0.0.0`, `ADMIN_PASSWORD=<mật-khẩu-riêng>`, `DATA_DIR=/var/data`

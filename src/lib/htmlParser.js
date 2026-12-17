@@ -223,16 +223,16 @@ export function analyzeQuizHtml(htmlContent, filename = '') {
   };
 }
 
-function buildTrialBannerHtml({ shownCount, totalCount, priceFormatted }) {
-  const priceLabel = priceFormatted ? ` (${escapeHtml(priceFormatted)})` : '';
+function buildTrialBannerHtml({ shownCount, totalCount, planHint }) {
+  const hint = planHint || 'Đăng ký Gói 2 Tháng (15k theo lớp • 30k kèm tài liệu ngoài)';
   return `
-  <div id="decuongTrialBanner" style="background:linear-gradient(90deg,#312e81,#4f46e5,#0f766e);color:#fff;padding:10px 16px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid rgba(255,255,255,0.2);position:relative;z-index:9999;">
-    <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
-      <span style="background:#f59e0b;color:#111827;font-weight:800;font-size:11px;padding:2px 8px;border-radius:999px;letter-spacing:0.03em;">BẢN LÀM THỬ MIỄN PHÍ</span>
-      <span>Đang mở thử <strong>${shownCount}/${totalCount}</strong> câu đầu tiên (các câu còn lại đã được khóa trên máy chủ).</span>
+  <div id="decuongTrialBanner" style="background:#18181b;color:#fafafa;padding:10px 18px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,0.12);position:relative;z-index:9999;">
+    <div style="display:flex;align-items:center;gap:10px;font-weight:500;">
+      <span style="background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;padding:2px 9px;border-radius:999px;letter-spacing:0.02em;">BẢN LÀM THỬ MIỄN PHÍ</span>
+      <span style="color:#e4e4e7;">Đang mở thử <strong style="color:#fff;">${shownCount}/${totalCount}</strong> câu đầu tiên trên máy chủ.</span>
     </div>
-    <button type="button" onclick="window.parent && window.parent.postMessage({ type: 'DECUONG_REQUEST_UNLOCK' }, '*')" style="background:#16a34a;color:#fff;border:1px solid rgba(255,255,255,0.35);padding:6px 14px;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);">
-      Mở khóa Full ${totalCount} câu &amp; Tải file${priceLabel}
+    <button type="button" onclick="window.parent && window.parent.postMessage({ type: 'DECUONG_REQUEST_UNLOCK' }, '*')" style="background:#0f766e;color:#fff;border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:8px;font-weight:600;font-size:12px;cursor:pointer;">
+      ${escapeHtml(hint)}
     </button>
   </div>`;
 }
@@ -253,7 +253,7 @@ export function buildPreviewHtml(htmlContent, options = {}) {
   const mcqLimit = Math.max(1, Number(options.mcqLimit ?? 5));
   const tfLimit = Math.max(0, Number(options.tfLimit ?? 1));
   const essayLimit = Math.max(0, Number(options.essayLimit ?? 1));
-  const priceFormatted = options.priceFormatted || '';
+  const planHint = options.planHint || '';
 
   const meta = analyzeQuizHtml(htmlContent);
   const extracted = extractBalancedJsonObject(htmlContent);
@@ -292,7 +292,7 @@ export function buildPreviewHtml(htmlContent, options = {}) {
 
     return injectBannerIntoBody(
       replaced,
-      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, priceFormatted })
+      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
     );
   }
 
@@ -326,7 +326,7 @@ export function buildPreviewHtml(htmlContent, options = {}) {
 
     return injectBannerIntoBody(
       replaced,
-      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, priceFormatted })
+      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
     );
   }
 
@@ -354,7 +354,7 @@ export function buildPreviewHtml(htmlContent, options = {}) {
   const banner = buildTrialBannerHtml({
     shownCount: samples.length,
     totalCount: meta.totalQuestions,
-    priceFormatted
+    planHint
   });
 
   const sampleCardsHtml = samples

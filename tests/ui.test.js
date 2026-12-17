@@ -9,12 +9,10 @@ import { seedInitialDecksIfEmpty } from '../src/seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
-
-// Extended Pictographic regex catches emoji icons prohibited by UI/UX Pro Max
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-test('Storefront serves accessible UI/UX Pro Max markup, CSS tokens, JS bundle, and seeds Desktop decks', async () => {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-ui-data-'));
+test('Refined storefront renders 15k & 30k 2-month plans, no-individual-sale rule, editorial tokens, and zero emojis', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-refined-ui-'));
   const { server, store } = await createAppServer({ dataDir, publicDir: PUBLIC_DIR });
   await seedInitialDecksIfEmpty(store);
 
@@ -26,30 +24,28 @@ test('Storefront serves accessible UI/UX Pro Max markup, CSS tokens, JS bundle, 
     assert.equal(res.status, 200);
     const html = await res.text();
 
-    // Landmarks & accessibility checks
-    assert.match(html, /<a[^>]+href="#mainContent"/i, 'Must include keyboard skip-link');
+    assert.match(html, /<a[^>]+href="#mainContent"/i);
     assert.match(html, /<header[\s>]/i);
     assert.match(html, /<main[^>]+id="mainContent"/i);
     assert.match(html, /<footer[\s>]/i);
-    assert.match(html, /name="viewport"\s+content="width=device-width,\s*initial-scale=1\.0"/i);
-    assert.equal(EMOJI_RE.test(html), false, 'index.html must use SVG icons, never emojis');
+    assert.match(html, /15\.000đ/);
+    assert.match(html, /30\.000đ/);
+    assert.match(html, /2\s*tháng/i);
+    assert.match(html, /không\s+bán\s+riêng\s+lẻ|không\s+mua\s+riêng\s+lẻ/i);
+    assert.equal(EMOJI_RE.test(html), false, 'index.html must contain zero emojis');
 
-    // CSS & JS bundles load with 200 and zero emojis
-    const cssRes = await fetch(`${baseUrl}/styles.css`);
-    assert.equal(cssRes.status, 200);
-    const cssText = await cssRes.text();
-    assert.match(cssText, /--color-primary:/);
+    const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
+    assert.match(cssText, /--bg-canvas:/);
     assert.match(cssText, /prefers-reduced-motion/);
 
-    const jsRes = await fetch(`${baseUrl}/app.js`);
-    assert.equal(jsRes.status, 200);
-    const jsText = await jsRes.text();
-    assert.equal(EMOJI_RE.test(jsText), false, 'app.js must use SVG icons, never emojis');
+    const jsText = await (await fetch(`${baseUrl}/app.js`)).text();
+    assert.equal(EMOJI_RE.test(jsText), false, 'app.js must contain zero emojis');
+    assert.match(jsText, /\/api\/subscriptions\/activate/);
 
-    // Verify seeded Desktop decks
-    const bootRes = await fetch(`${baseUrl}/api/bootstrap`);
-    const boot = await bootRes.json();
-    assert.ok(boot.decks.length >= 2, 'Should seed Tin Hoc 11 and Tieng Anh 11 from Desktop');
+    const boot = await (await fetch(`${baseUrl}/api/bootstrap`)).json();
+    assert.equal(boot.decks.length, 3, 'Seeds 2 class files + 1 extra material file');
+    assert.ok(boot.decks.some((d) => d.category === 'extra'));
+    assert.ok(boot.decks.every((d) => d.price === undefined));
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(dataDir, { recursive: true, force: true });

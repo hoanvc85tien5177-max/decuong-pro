@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createStore } from './lib/store.js';
 import { analyzeQuizHtml, buildPreviewHtml } from './lib/htmlParser.js';
 
-const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB for large self-contained HTML decks
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -17,17 +17,12 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-function formatVnd(amount) {
-  return `${Number(amount || 0).toLocaleString('vi-VN')}đ`;
-}
-
 function sendJson(res, status, payload) {
-  const body = JSON.stringify(payload);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store'
   });
-  res.end(body);
+  res.end(JSON.stringify(payload));
 }
 
 function sendHtml(res, status, html, extraHeaders = {}) {
@@ -67,25 +62,11 @@ export async function createAppServer({ dataDir, publicDir }) {
   await store.init();
   const resolvedPublicDir = path.resolve(publicDir);
 
-  async function isAuthorizedForFullDeck(deck, urlObj) {
-    if (deck.price === 0) return true;
-    const token = urlObj.searchParams.get('token') || '';
-    if (token && (await store.verifyPassToken(deck.id, token))) {
-      return true;
-    }
-    const code = urlObj.searchParams.get('code') || '';
-    if (code) {
-      const res = await store.verifyUnlockCode(deck.id, code, { consume: false });
-      return res.valid;
-    }
-    return false;
-  }
-
   async function requireAdmin(req, res) {
     const key = req.headers['x-admin-key'] || '';
     const ok = await store.verifyAdminKey(String(key));
     if (!ok) {
-      sendJson(res, 401, { ok: false, error: 'Phiên Admin không hợp lệ hoặc sai mật khẩu' });
+      sendJson(res, 401, { ok: false, error: 'Phiên quản trị không hợp lệ hoặc sai mật khẩu' });
       return false;
     }
     return true;
@@ -106,73 +87,77 @@ export async function createAppServer({ dataDir, publicDir }) {
         return sendJson(res, 200, { ok: true, decks, settings });
       }
 
-      const deckRoute = pathname.match(/^\/api\/decks\/([a-zA-Z0-9_-]+)\/(preview|full|download|unlock)$/);
-      if (deckRoute) {
-        const [, deckId, action] = deckRoute;
-
-        if (method === 'POST' && action === 'unlock') {
-          const body = await readJsonBody(req);
-          const check = await store.verifyUnlockCode(deckId, body.code, { consume: true });
-          if (!check.valid) {
-            return sendJson(res, 400, { ok: false, error: check.reason || 'Mã mở khóa không đúng' });
-          }
-          return sendJson(res, 200, {
-            ok: true,
-            accessType: check.accessType,
-            passToken: check.passToken
-          });
+      if (method === 'POST' && pathname === '/api/subscriptions/activate') {
+        const body = await readJsonBody(req);
+        const result = await store.activateSubscription(body.code);
+        if (!result.valid) {
+          return sendJson(res, 400, { ok: false, error: result.reason || 'Mã gói chưa chính xác' });
         }
+        return sendJson(res, 200, {
+          ok: true,
+          passToken: result.passToken,
+          subscription: result.subscription
+        });
+      }
 
-        const record = await store.getDeckHtml(deckId, { countView: action === 'preview' || action === 'full' });
+      if (method === 'GET' && pathname === '/api/subscriptions/status') {
+        const token = urlObj.searchParams.get('token') || '';
+        const info = await store.inspectPassToken(token);
+        return sendJson(res, 200, { ok: true, ...info });
+      }
+
+      const deckRoute = pathname.match(/^\/api\/decks\/([a-zA-Z0-9_-]+)\/(preview|full|download)$/);
+      if (deckRoute && method === 'GET') {
+        const [, deckId, action] = deckRoute;
+        const token = urlObj.searchParams.get('token') || '';
+
+        const record = await store.getDeckHtml(deckId, {
+          countView: action === 'preview' || action === 'full',
+          countDownload: action === 'download'
+        });
         if (!record) {
-          return sendJson(res, 404, { ok: false, error: 'Không tìm thấy đề này' });
+          return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu này' });
         }
 
         const { deck, html } = record;
+        const authorized = await store.canAccessDeck(deck, token);
 
-        if (method === 'GET' && action === 'preview') {
-          if (await isAuthorizedForFullDeck(deck, urlObj)) {
+        if (action === 'preview') {
+          if (authorized) {
             return sendHtml(res, 200, html);
           }
+          const planHint =
+            deck.category === 'extra'
+              ? 'Tài liệu ngoài • Mở bằng Gói 30.000đ (2 tháng)'
+              : `Mở bằng Gói ${deck.grade} • 15.000đ / 2 tháng`;
           const sliced = buildPreviewHtml(html, {
             mcqLimit: deck.previewLimit || 5,
             tfLimit: 1,
             essayLimit: 1,
-            priceFormatted: formatVnd(deck.price)
+            planHint
           });
           return sendHtml(res, 200, sliced);
         }
 
-        if (method === 'GET' && action === 'full') {
-          if (!(await isAuthorizedForFullDeck(deck, urlObj))) {
-            return sendJson(res, 403, { ok: false, error: 'Đề này cần mở khóa trước khi xem toàn bộ' });
-          }
+        if (!authorized) {
+          const msg =
+            deck.category === 'extra'
+              ? 'Tài liệu ngoài không bán lẻ — cần Gói Theo Lớp + Tài Liệu Ngoài (30.000đ / 2 tháng) còn hạn để mở.'
+              : `Tài liệu này thuộc ${deck.grade} — vui lòng đăng ký Gói Theo Lớp (15.000đ) hoặc Gói Đầy Đủ (30.000đ) còn hạn.`;
+          return sendJson(res, 403, { ok: false, error: msg });
+        }
+
+        if (action === 'full') {
           return sendHtml(res, 200, html);
         }
 
-        if (method === 'GET' && action === 'download') {
-          if (!(await isAuthorizedForFullDeck(deck, urlObj))) {
-            return sendJson(res, 403, { ok: false, error: 'Vui lòng nhập mã mở khóa để tải file HTML gốc' });
-          }
+        if (action === 'download') {
           const safeFileName = (deck.fileName || `${deck.title}.html`).replace(/["\r\n]/g, '');
           const encodedName = encodeURIComponent(safeFileName);
           return sendHtml(res, 200, html, {
-            'content-disposition': `attachment; filename="decuong.html"; filename*=UTF-8''${encodedName}`
+            'content-disposition': `attachment; filename="tai-lieu.html"; filename*=UTF-8''${encodedName}`
           });
         }
-      }
-
-      if (method === 'POST' && pathname === '/api/vip/unlock') {
-        const body = await readJsonBody(req);
-        const check = await store.verifyUnlockCode('VIP_COMBO', body.code, { consume: true });
-        if (!check.valid || check.accessType !== 'vip_combo') {
-          return sendJson(res, 400, { ok: false, error: check.reason || 'Mã Combo VIP không chính xác' });
-        }
-        return sendJson(res, 200, {
-          ok: true,
-          accessType: 'vip_combo',
-          passToken: check.passToken
-        });
       }
 
       if (method === 'POST' && pathname === '/api/orders') {
@@ -192,7 +177,7 @@ export async function createAppServer({ dataDir, publicDir }) {
         const body = await readJsonBody(req);
         const ok = await store.verifyAdminKey(String(body.password || ''));
         if (!ok) {
-          return sendJson(res, 401, { ok: false, error: 'Mật khẩu Admin chưa chính xác' });
+          return sendJson(res, 401, { ok: false, error: 'Mật khẩu quản trị chưa chính xác' });
         }
         return sendJson(res, 200, { ok: true });
       }
@@ -217,26 +202,33 @@ export async function createAppServer({ dataDir, publicDir }) {
           return sendJson(res, 201, { ok: true, deck });
         }
 
-        const adminDeckMatch = pathname.match(/^\/api\/admin\/decks\/([a-zA-Z0-9_-]+)(?:\/(codes))?$/);
+        const adminDeckMatch = pathname.match(/^\/api\/admin\/decks\/([a-zA-Z0-9_-]+)$/);
         if (adminDeckMatch) {
-          const [, deckId, sub] = adminDeckMatch;
-          if (!sub && method === 'PATCH') {
+          const deckId = adminDeckMatch[1];
+          if (method === 'PATCH') {
             const body = await readJsonBody(req);
             const deck = await store.updateDeck(deckId, body);
-            if (!deck) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy đề' });
+            if (!deck) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu' });
             return sendJson(res, 200, { ok: true, deck });
           }
-          if (!sub && method === 'DELETE') {
+          if (method === 'DELETE') {
             const removed = await store.deleteDeck(deckId);
-            if (!removed) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy đề' });
+            if (!removed) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu' });
             return sendJson(res, 200, { ok: true });
           }
-          if (sub === 'codes' && method === 'POST') {
-            const body = await readJsonBody(req);
-            const entry = await store.generateUnlockCode(deckId, body);
-            if (!entry) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy đề' });
-            return sendJson(res, 201, { ok: true, entry });
-          }
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/subscriptions') {
+          const body = await readJsonBody(req);
+          const entry = await store.createSubscriptionCode(body);
+          return sendJson(res, 201, { ok: true, entry });
+        }
+
+        const subDeleteMatch = pathname.match(/^\/api\/admin\/subscriptions\/([a-zA-Z0-9_-]+)$/);
+        if (subDeleteMatch && method === 'DELETE') {
+          const removed = await store.deleteSubscriptionCode(subDeleteMatch[1]);
+          if (!removed) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy mã gói' });
+          return sendJson(res, 200, { ok: true });
         }
 
         const adminOrderApprove = pathname.match(/^\/api\/admin\/orders\/([a-zA-Z0-9_-]+)\/approve$/);
@@ -244,14 +236,6 @@ export async function createAppServer({ dataDir, publicDir }) {
           const result = await store.approveOrder(adminOrderApprove[1]);
           if (!result) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy đơn' });
           return sendJson(res, 200, { ok: true, ...result });
-        }
-
-        const adminCustomMatch = pathname.match(/^\/api\/admin\/custom-requests\/([a-zA-Z0-9_-]+)$/);
-        if (adminCustomMatch && method === 'PATCH') {
-          const body = await readJsonBody(req);
-          const updated = await store.updateCustomRequestStatus(adminCustomMatch[1], body.status);
-          if (!updated) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy yêu cầu' });
-          return sendJson(res, 200, { ok: true, request: updated });
         }
 
         if (method === 'PUT' && pathname === '/api/admin/settings') {
@@ -265,7 +249,7 @@ export async function createAppServer({ dataDir, publicDir }) {
         return sendJson(res, 404, { ok: false, error: 'API endpoint không tồn tại' });
       }
 
-      // --- STATIC ASSETS (SPA FRONTEND) ---
+      // --- STATIC ASSETS ---
       if (method === 'GET' || method === 'HEAD') {
         const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
         const candidate = path.resolve(resolvedPublicDir, relPath);
@@ -285,7 +269,6 @@ export async function createAppServer({ dataDir, publicDir }) {
             return res.end(method === 'HEAD' ? undefined : content);
           }
         } catch {
-          // Fall back to index.html for SPA client routes if index.html exists
           if (!path.extname(relPath)) {
             try {
               const indexBuf = await fs.readFile(path.join(resolvedPublicDir, 'index.html'));
@@ -295,7 +278,7 @@ export async function createAppServer({ dataDir, publicDir }) {
               });
               return res.end(method === 'HEAD' ? undefined : indexBuf);
             } catch {
-              // Fall through to 404
+              // Fall through
             }
           }
         }
