@@ -132,12 +132,14 @@ export function createStore(dataDir) {
         planExtraPrice: 30000,
         planDurationMonths: 2,
         planDurationDays: TWO_MONTHS_DAYS,
-        bankId: 'MB',
-        bankName: 'MBBank',
-        accountNo: '0999888777',
-        accountName: 'CHU SHOP DE CUONG PRO',
-        zaloUrl: 'https://zalo.me/0900000000',
-        messengerUrl: 'https://m.me/decuongpro',
+        qrImageUrl: '/payment-qr.jpg',
+        bankId: 'ZALOPAY',
+        bankName: 'QR Đa Năng (50+ Ngân hàng & ZaloPay)',
+        accountNo: '',
+        accountName: 'PHAN THANH TUAN',
+        zaloPhone: '0383034255',
+        zaloUrl: 'https://zalo.me/0383034255',
+        messengerUrl: 'https://zalo.me/0383034255',
         adminPassword: defaultAdminPass,
         hmacSecret: crypto.randomBytes(32).toString('hex')
       },
@@ -163,6 +165,19 @@ export function createStore(dataDir) {
   function normalizeDbShape(db) {
     const def = defaultDb();
     db.settings = { ...def.settings, ...(db.settings || {}) };
+    if (db.settings.accountNo === '0999888777' || db.settings.accountName === 'CHU SHOP DE CUONG PRO') {
+      db.settings.accountNo = '';
+      db.settings.accountName = 'PHAN THANH TUAN';
+      db.settings.bankName = 'QR Đa Năng (50+ Ngân hàng & ZaloPay)';
+      db.settings.qrImageUrl = '/payment-qr.jpg';
+    }
+    if (!db.settings.zaloPhone || db.settings.zaloUrl === 'https://zalo.me/0900000000') {
+      db.settings.zaloPhone = '0383034255';
+      db.settings.zaloUrl = 'https://zalo.me/0383034255';
+    }
+    if (!db.settings.qrImageUrl) {
+      db.settings.qrImageUrl = '/payment-qr.jpg';
+    }
     db.settings.planClassPrice = Number(db.settings.planClassPrice ?? 15000);
     db.settings.planExtraPrice = Number(db.settings.planExtraPrice ?? 30000);
     db.settings.planDurationMonths = Number(db.settings.planDurationMonths ?? 2);
@@ -822,10 +837,12 @@ export function createStore(dataDir) {
           'planExtraPrice',
           'planDurationMonths',
           'planDurationDays',
+          'qrImageUrl',
           'bankId',
           'bankName',
           'accountNo',
           'accountName',
+          'zaloPhone',
           'zaloUrl',
           'messengerUrl',
           'adminPassword'

@@ -197,11 +197,12 @@ function renderHeaderAndPlans() {
   sel.options[0].textContent = `Gói Nhận File Theo Lớp — ${formatVnd(p15)} / ${months} tháng`;
   sel.options[1].textContent = `Gói Theo Lớp + Tài Liệu Ngoài — ${formatVnd(p30)} / ${months} tháng`;
 
-  if (s.zaloUrl) {
-    document.getElementById('footerZaloLink').href = s.zaloUrl;
-    document.getElementById('ctaZaloSupport').href = s.zaloUrl;
-  }
-  if (s.messengerUrl) document.getElementById('footerMessengerLink').href = s.messengerUrl;
+  const zaloPhone = s.zaloPhone || '0383034255';
+  const zaloUrl = s.zaloUrl || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`;
+  document.getElementById('footerZaloLink').href = zaloUrl;
+  document.getElementById('ctaZaloSupport').href = zaloUrl;
+  document.getElementById('footerZaloPhone').textContent = zaloPhone;
+  document.getElementById('ctaZaloPhone').textContent = zaloPhone;
 
   // Auth Header Bar
   const guestBox = document.getElementById('guestAuthActions');
@@ -586,16 +587,30 @@ function updateCheckoutQrDetails() {
     ? `Gói ${grade} + Tài Liệu Ngoài (${formatVnd(amount)} / 2 tháng)`
     : `Gói Nhận File ${grade} (${formatVnd(amount)} / 2 tháng)`;
 
-  const bankId = s.bankId || 'MB';
-  const accNo = s.accountNo || '0999888777';
-  const accName = s.accountName || 'CHU SHOP DE CUONG PRO';
-  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(accNo)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(accName)}`;
+  const accName = s.accountName || 'PHAN THANH TUAN';
+  const accNo = (s.accountNo || '').trim();
+  const qrSrc = s.qrImageUrl || '/payment-qr.jpg';
+  const zaloPhone = s.zaloPhone || '0383034255';
+  const zaloUrl = s.zaloUrl || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`;
 
-  document.getElementById('vietQrImg').src = qrUrl;
-  document.getElementById('qrBankName').textContent = s.bankName || bankId;
+  document.getElementById('vietQrImg').src = qrSrc;
+  document.getElementById('btnDownloadQrImg').href = qrSrc;
+  document.getElementById('checkoutZaloBtn').href = zaloUrl;
+  document.getElementById('checkoutZaloPhone').textContent = zaloPhone;
+
+  document.getElementById('qrBankName').textContent = s.bankName || 'QR Đa Năng (50+ Ngân hàng & ZaloPay)';
   document.getElementById('qrAccName').textContent = accName;
-  document.getElementById('qrAccNo').textContent = accNo;
+  const accNoRow = document.getElementById('qrAccNoRow');
+  if (accNo) {
+    document.getElementById('qrAccNo').textContent = accNo;
+    accNoRow.classList.remove('hidden');
+    accNoRow.classList.add('flex');
+  } else {
+    accNoRow.classList.add('hidden');
+    accNoRow.classList.remove('flex');
+  }
   document.getElementById('qrAmount').textContent = formatVnd(amount);
+  document.getElementById('qrAmount').dataset.rawAmount = String(amount);
   document.getElementById('qrMemo').textContent = memo;
 }
 
@@ -859,14 +874,14 @@ function renderAdminDashboard() {
 
   // 4. Settings
   const s = d.settings;
-  document.getElementById('setBankId').value = s.bankId || 'MB';
+  document.getElementById('setBankName').value = s.bankName || 'QR Đa Năng (50+ Ngân hàng & ZaloPay)';
   document.getElementById('setAccountNo').value = s.accountNo || '';
-  document.getElementById('setAccountName').value = s.accountName || '';
+  document.getElementById('setAccountName').value = s.accountName || 'PHAN THANH TUAN';
+  document.getElementById('setZaloPhone').value = s.zaloPhone || '0383034255';
   document.getElementById('setPlanClassPrice').value = s.planClassPrice ?? 15000;
   document.getElementById('setPlanExtraPrice').value = s.planExtraPrice ?? 30000;
   document.getElementById('setPlanDurationDays').value = s.planDurationDays ?? 60;
-  document.getElementById('setZaloUrl').value = s.zaloUrl || '';
-  document.getElementById('setMessengerUrl').value = s.messengerUrl || '';
+  document.getElementById('setZaloUrl').value = s.zaloUrl || 'https://zalo.me/0383034255';
   document.getElementById('setShopName').value = s.shopName || 'ĐềCươngPro';
   document.getElementById('setShopTagline').value = s.shopTagline || '';
   document.getElementById('setAdminPassword').value = '';
@@ -1106,6 +1121,10 @@ function bindEvents() {
   document.getElementById('btnCopyAccNo').addEventListener('click', () => {
     copyText(document.getElementById('qrAccNo').textContent, 'Đã sao chép Số tài khoản');
   });
+  document.getElementById('btnCopyAmount').addEventListener('click', () => {
+    const raw = document.getElementById('qrAmount').dataset.rawAmount || '15000';
+    copyText(raw, `Đã sao chép số tiền: ${raw}`);
+  });
   document.getElementById('btnCopyMemo').addEventListener('click', () => {
     copyText(document.getElementById('qrMemo').textContent, 'Đã sao chép Nội dung chuyển khoản');
   });
@@ -1213,23 +1232,42 @@ function bindEvents() {
     switchAdminTab('decks');
   });
 
+  let stagedCustomQrDataUrl = '';
+  document.getElementById('setQrFileInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      stagedCustomQrDataUrl = String(reader.result || '');
+      showToast('Đã nạp ảnh QR mới — bấm Lưu toàn bộ cấu hình để áp dụng');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('setZaloPhone').addEventListener('input', (e) => {
+    const digits = e.target.value.replace(/\D+/g, '');
+    if (digits.length >= 9) {
+      document.getElementById('setZaloUrl').value = `https://zalo.me/${digits}`;
+    }
+  });
+
   document.getElementById('adminSettingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const bankSel = document.getElementById('setBankId');
     const newPass = document.getElementById('setAdminPassword').value.trim();
+    const zaloPhone = document.getElementById('setZaloPhone').value.trim();
     const payload = {
-      bankId: bankSel.value,
-      bankName: bankSel.options[bankSel.selectedIndex].text,
+      bankName: document.getElementById('setBankName').value,
       accountNo: document.getElementById('setAccountNo').value,
       accountName: document.getElementById('setAccountName').value,
+      zaloPhone,
+      zaloUrl: document.getElementById('setZaloUrl').value || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`,
       planClassPrice: Number(document.getElementById('setPlanClassPrice').value || 15000),
       planExtraPrice: Number(document.getElementById('setPlanExtraPrice').value || 30000),
       planDurationDays: Number(document.getElementById('setPlanDurationDays').value || 60),
-      zaloUrl: document.getElementById('setZaloUrl').value,
-      messengerUrl: document.getElementById('setMessengerUrl').value,
       shopName: document.getElementById('setShopName').value,
       shopTagline: document.getElementById('setShopTagline').value
     };
+    if (stagedCustomQrDataUrl) payload.qrImageUrl = stagedCustomQrDataUrl;
     if (newPass.length >= 4) payload.adminPassword = newPass;
 
     const res = await adminFetch('/api/admin/settings', {

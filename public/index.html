@@ -264,8 +264,8 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-        <a id="ctaZaloSupport" href="https://zalo.me" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet text-xs">
-          Nhắn Zalo Admin
+        <a id="ctaZaloSupport" href="https://zalo.me/0383034255" target="_blank" rel="noopener noreferrer" class="btn-ui btn-quiet text-xs">
+          <span>Zalo hỗ trợ: <strong id="ctaZaloPhone" class="font-mono-num">0383034255</strong></span>
         </a>
         <a href="#pricingSection" class="btn-ui btn-harmonious text-xs">
           Chọn gói 2 tháng
@@ -281,8 +281,7 @@
         <strong class="text-secondary font-semibold" id="footerShopName">ĐềCươngPro</strong> · Hệ thống tài khoản học tập theo gói 2 tháng.
       </div>
       <div class="flex items-center gap-5">
-        <a id="footerZaloLink" href="https://zalo.me" target="_blank" rel="noopener noreferrer" class="hover:underline">Zalo hỗ trợ</a>
-        <a id="footerMessengerLink" href="https://m.me" target="_blank" rel="noopener noreferrer" class="hover:underline">Messenger</a>
+        <a id="footerZaloLink" href="https://zalo.me/0383034255" target="_blank" rel="noopener noreferrer" class="hover:underline font-semibold text-indigo-600 dark:text-sky-400">Zalo: <span id="footerZaloPhone" class="font-mono-num">0383034255</span></a>
         <button type="button" id="btnFooterLogin" class="hover:underline cursor-pointer">Đăng nhập / Quản trị</button>
       </div>
     </div>
@@ -431,32 +430,44 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
-        <!-- VietQR Box -->
+        <!-- VietQR / Multi-bank QR Box -->
         <div class="md:col-span-5 bg-subtle rounded-2xl p-5 border border-hairline flex flex-col items-center text-center space-y-3.5">
-          <div class="text-xs font-semibold text-secondary">Bước 1 · Quét mã VietQR tự động</div>
-          <div class="bg-white p-3 rounded-xl border border-slate-200 w-52 h-52 flex items-center justify-center overflow-hidden shadow-sm">
-            <img id="vietQrImg" src="" alt="Mã QR chuyển khoản VietQR" width="192" height="192" class="w-full h-full object-contain">
+          <div class="text-xs font-semibold text-secondary">Bước 1 · Quét mã QR chuyển khoản mọi Ngân hàng / ZaloPay</div>
+          <div class="bg-white p-2.5 rounded-2xl border border-slate-200 w-60 sm:w-64 flex items-center justify-center overflow-hidden shadow-sm">
+            <img id="vietQrImg" src="/payment-qr.jpg" alt="Mã QR nhận tiền PHAN THANH TUAN" width="240" height="300" class="w-full h-auto object-contain rounded-xl">
+          </div>
+
+          <div class="w-full grid grid-cols-2 gap-2">
+            <a id="btnDownloadQrImg" href="/payment-qr.jpg" download="QR-Phan-Thanh-Tuan.jpg" class="btn-ui btn-quiet !min-h-[36px] !px-2.5 text-xs">
+              Tải ảnh QR về máy
+            </a>
+            <a id="checkoutZaloBtn" href="https://zalo.me/0383034255" target="_blank" rel="noopener noreferrer" class="btn-ui btn-indigo !min-h-[36px] !px-2.5 text-xs">
+              Zalo <span id="checkoutZaloPhone" class="font-mono-num">0383034255</span>
+            </a>
           </div>
 
           <div class="w-full space-y-2 text-left text-xs card-editorial !rounded-xl p-3.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Ngân hàng</span>
-              <strong id="qrBankName">MBBank</strong>
+              <span class="text-tertiary">Chủ nhận</span>
+              <strong id="qrAccName" class="truncate">PHAN THANH TUAN</strong>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Chủ TK</span>
-              <strong id="qrAccName" class="truncate">CHU SHOP</strong>
+              <span class="text-tertiary">Hỗ trợ</span>
+              <strong id="qrBankName" class="text-right">50+ Ngân hàng &amp; ZaloPay</strong>
             </div>
-            <div class="flex items-center justify-between gap-2">
+            <div id="qrAccNoRow" class="hidden items-center justify-between gap-2">
               <span class="text-tertiary">Số TK</span>
               <div class="flex items-center gap-1.5">
-                <strong id="qrAccNo" class="font-mono-num">0999888777</strong>
+                <strong id="qrAccNo" class="font-mono-num"></strong>
                 <button type="button" id="btnCopyAccNo" class="px-2 py-0.5 rounded badge-indigo font-semibold cursor-pointer">Copy</button>
               </div>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-tertiary">Số tiền</span>
-              <strong id="qrAmount" class="text-base text-teal-700 dark:text-teal-400 font-mono-num">15.000đ</strong>
+              <span class="text-tertiary">Số tiền chuyển</span>
+              <div class="flex items-center gap-1.5">
+                <strong id="qrAmount" class="text-base text-teal-700 dark:text-teal-400 font-mono-num">15.000đ</strong>
+                <button type="button" id="btnCopyAmount" class="px-2 py-0.5 rounded badge-jade font-semibold cursor-pointer">Copy</button>
+              </div>
             </div>
             <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-hairline">
               <span class="text-tertiary">Nội dung CK</span>
@@ -664,30 +675,30 @@
         <!-- TAB 4: SETTINGS -->
         <div id="admPanel_settings" class="admin-panel hidden">
           <form id="adminSettingsForm" class="bg-subtle p-5 rounded-2xl border border-hairline space-y-4">
-            <h4 class="font-bold text-sm">Cấu hình VietQR, Giá Gói 2 Tháng &amp; Đổi Mật Khẩu Tài Khoản Admin (<code>admin</code>)</h4>
+            <h4 class="font-bold text-sm">Cấu hình Ảnh QR Nhận Tiền, Số Zalo, Giá Gói 2 Tháng &amp; Tài Khoản Admin (<code>admin</code>)</h4>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label for="setBankId" class="block text-xs font-semibold text-secondary mb-1">Ngân hàng (VietQR)</label>
-                <select id="setBankId" class="input-ui">
-                  <option value="MB">MBBank</option>
-                  <option value="VCB">Vietcombank</option>
-                  <option value="TCB">Techcombank</option>
-                  <option value="ICB">VietinBank</option>
-                  <option value="BIDV">BIDV</option>
-                  <option value="ACB">ACB</option>
-                  <option value="TPB">TPBank</option>
-                  <option value="VPB">VPBank</option>
-                  <option value="STB">Sacombank</option>
-                  <option value="VCCB">Timo / BVBank</option>
-                </select>
+                <label for="setAccountName" class="block text-xs font-semibold text-secondary mb-1">Tên chủ nhận tiền *</label>
+                <input id="setAccountName" type="text" required class="input-ui uppercase" value="PHAN THANH TUAN">
               </div>
               <div>
-                <label for="setAccountNo" class="block text-xs font-semibold text-secondary mb-1">Số tài khoản nhận tiền *</label>
-                <input id="setAccountNo" type="text" required class="input-ui font-mono-num">
+                <label for="setZaloPhone" class="block text-xs font-semibold text-secondary mb-1">Số điện thoại Zalo hỗ trợ *</label>
+                <input id="setZaloPhone" type="tel" required class="input-ui font-mono-num" value="0383034255">
               </div>
               <div>
-                <label for="setAccountName" class="block text-xs font-semibold text-secondary mb-1">Tên chủ tài khoản (Không dấu) *</label>
-                <input id="setAccountName" type="text" required class="input-ui uppercase">
+                <label for="setQrFileInput" class="block text-xs font-semibold text-secondary mb-1">Đổi ảnh mã QR (đã gắn sẵn QR của bạn)</label>
+                <input id="setQrFileInput" type="file" accept="image/*" class="input-ui !py-1.5 text-xs">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="setBankName" class="block text-xs font-semibold text-secondary mb-1">Ghi chú ngân hàng hiển thị</label>
+                <input id="setBankName" type="text" class="input-ui" value="QR Đa Năng (50+ Ngân hàng & ZaloPay)">
+              </div>
+              <div>
+                <label for="setAccountNo" class="block text-xs font-semibold text-secondary mb-1">Số tài khoản (tùy chọn — để trống nếu chỉ quét QR)</label>
+                <input id="setAccountNo" type="text" class="input-ui font-mono-num" placeholder="Không bắt buộc khi đã có ảnh QR đa năng">
               </div>
             </div>
 
@@ -706,14 +717,10 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label for="setZaloUrl" class="block text-xs font-semibold text-secondary mb-1">Link Zalo hỗ trợ</label>
-                <input id="setZaloUrl" type="url" class="input-ui">
-              </div>
-              <div>
-                <label for="setMessengerUrl" class="block text-xs font-semibold text-secondary mb-1">Link Messenger</label>
-                <input id="setMessengerUrl" type="url" class="input-ui">
+                <label for="setZaloUrl" class="block text-xs font-semibold text-secondary mb-1">Link Zalo trực tiếp</label>
+                <input id="setZaloUrl" type="url" class="input-ui" value="https://zalo.me/0383034255">
               </div>
               <div>
                 <label for="setAdminPassword" class="block text-xs font-semibold text-secondary mb-1">Đổi mật khẩu tài khoản <code>admin</code></label>
