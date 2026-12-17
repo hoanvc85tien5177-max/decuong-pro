@@ -1,27 +1,146 @@
-// ĐềCươngPro — Account-Based 2-Month Subscription Frontend (User + Admin Accounts, Direct Account Activation, Harmonious Theme)
+// ĐềCươngPro — UI/UX Pro Max Polished Frontend
+// Features: WAI-ARIA Focus Trap & Return Focus, Async Busy Buttons, Password Toggle, Custom Confirm Dialog, Forgiving Formats, Zero Emojis
 
 const STORAGE_KEYS = {
   THEME: 'decuong_theme_v3',
   AUTH_TOKEN: 'decuong_auth_token_v3'
 };
 
+const SPINNER_SVG = `<svg class="w-4 h-4 icon-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+
 const state = {
   decks: [],
   settings: {},
   authToken: localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) || '',
-  currentUser: null, // { id, username, displayName, role, defaultGrade, activeSubscriptions }
+  currentUser: null,
   myOrders: [],
   selectedPlanGrade: 'Lớp 11',
   filterCategory: 'all',
   filterGrade: 'all',
   filterSubject: 'all',
   searchQuery: '',
-  pendingCheckout: null, // { planId, grade, triggerDeck } resumed right after login/register
+  pendingCheckout: null,
   activePlayerDeck: null,
   stagedFiles: [],
   adminDashboard: null
 };
 
+// --- ACCESSIBLE MODAL STACK (FOCUS TRAP + BODY SCROLL LOCK + RETURN FOCUS) ---
+const modalStack = []; // [{ id, opener }]
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function lockBodyScroll(lock) {
+  if (lock) {
+    const sbWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = 'hidden';
+    if (sbWidth > 0) document.body.style.paddingRight = `${sbWidth}px`;
+  } else if (modalStack.length === 0) {
+    document.body.style.overflow = '';
+    document.body.style.paddingRight = '';
+  }
+}
+
+function showModal(modalId, initialFocusId = '') {
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  const alreadyOpen = !modal.classList.contains('hidden');
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  modal.classList.remove('hidden');
+  if (!alreadyOpen) {
+    modalStack.push({ id: modalId, opener });
+    lockBodyScroll(true);
+  }
+
+  requestAnimationFrame(() => {
+    const target = initialFocusId ? document.getElementById(initialFocusId) : null;
+    if (target && !target.disabled) {
+      target.focus();
+      return;
+    }
+    const firstFocusable = modal.querySelector(FOCUSABLE_SELECTOR);
+    if (firstFocusable instanceof HTMLElement) firstFocusable.focus();
+  });
+}
+
+function hideModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+
+  const idx = modalStack.findIndex((m) => m.id === modalId);
+  let opener = null;
+  if (idx !== -1) {
+    opener = modalStack[idx].opener;
+    modalStack.splice(idx, 1);
+  }
+  lockBodyScroll(false);
+
+  if (opener && document.body.contains(opener)) {
+    requestAnimationFrame(() => opener.focus());
+  }
+}
+
+function handleModalFocusTrap(e) {
+  if (e.key !== 'Tab' || modalStack.length === 0) return;
+  const topModal = document.getElementById(modalStack[modalStack.length - 1].id);
+  if (!topModal || topModal.classList.contains('hidden')) return;
+
+  const focusables = Array.from(topModal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (el) => el instanceof HTMLElement && el.offsetParent !== null
+  );
+  if (focusables.length === 0) return;
+
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+// --- ACCESSIBLE CUSTOM CONFIRM DIALOG ---
+let confirmResolver = null;
+function askConfirm({ title = 'Xác nhận thao tác', description = '', confirmLabel = 'Xác nhận' }) {
+  document.getElementById('confirmModalTitle').textContent = title;
+  document.getElementById('confirmModalDesc').textContent = description;
+  document.getElementById('btnConfirmAccept').textContent = confirmLabel;
+  showModal('confirmModal', 'btnConfirmCancel');
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+  });
+}
+
+function resolveConfirm(accepted) {
+  hideModal('confirmModal');
+  if (confirmResolver) {
+    const fn = confirmResolver;
+    confirmResolver = null;
+    fn(accepted);
+  }
+}
+
+// --- ASYNC BUTTON BUSY HELPER ---
+async function withBusyButton(btn, busyText, fn) {
+  if (!btn || btn.disabled) return;
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  btn.innerHTML = `${SPINNER_SVG}<span>${escapeHtml(busyText)}</span>`;
+  try {
+    return await fn();
+  } finally {
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    btn.innerHTML = originalHtml;
+  }
+}
+
+// --- UTILITIES ---
 function formatVnd(amount) {
   return `${Number(amount || 0).toLocaleString('vi-VN')}đ`;
 }
@@ -54,12 +173,20 @@ function showToast(message) {
   }, 3600);
 }
 
-async function copyText(text, label = 'Đã sao chép') {
+async function copyTextWithButtonFeedback(text, btn, toastLabel = 'Đã sao chép') {
   try {
     await navigator.clipboard.writeText(text);
-    showToast(label);
   } catch {
-    showToast(label);
+    // Fallback silent
+  }
+  showToast(toastLabel);
+  if (btn) {
+    const prev = btn.textContent;
+    btn.textContent = 'Đã chép';
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.textContent = prev;
+    }, 1800);
   }
 }
 
@@ -87,7 +214,20 @@ function setSession(token, user) {
   }
 }
 
-// --- ACCESS CHECK AGAINST CURRENT LOGGED-IN ACCOUNT ---
+function showInlineError(errorEl, inputEls, message) {
+  if (errorEl) {
+    errorEl.textContent = message;
+    errorEl.classList.remove('hidden');
+  }
+  (inputEls || []).forEach((inp) => inp?.setAttribute('aria-invalid', 'true'));
+}
+
+function clearInlineError(errorEl, inputEls) {
+  if (errorEl) errorEl.classList.add('hidden');
+  (inputEls || []).forEach((inp) => inp?.removeAttribute('aria-invalid'));
+}
+
+// --- ACCESS CHECK ---
 function canCurrentUserAccessDeck(deck) {
   if (!state.currentUser) return false;
   if (state.currentUser.role === 'admin') return true;
@@ -132,7 +272,7 @@ function applyTheme(isDark) {
   document.getElementById('iconMoon').classList.toggle('hidden', isDark);
 }
 
-// --- LOAD SESSION & STOREFRONT ---
+// --- BOOTSTRAP & RENDER ---
 async function refreshCurrentUser() {
   if (!state.authToken) {
     state.currentUser = null;
@@ -152,7 +292,7 @@ async function refreshCurrentUser() {
       state.myOrders = data.myOrders || [];
     }
   } catch {
-    // Keep offline state gracefully
+    // Offline fallback
   }
 }
 
@@ -185,8 +325,8 @@ function renderHeaderAndPlans() {
     el.textContent = `${months} tháng`;
   });
 
-  document.getElementById('btnSelectPlan15').textContent = `Mua & Kích Hoạt Gói ${state.selectedPlanGrade} · ${formatVnd(p15)}`;
-  document.getElementById('btnSelectPlan30').textContent = `Mua & Kích Hoạt ${state.selectedPlanGrade} + Tài Liệu Ngoài · ${formatVnd(p30)}`;
+  document.getElementById('btnSelectPlan15').innerHTML = `<span>Mua &amp; Kích Hoạt Gói ${escapeHtml(state.selectedPlanGrade)} · ${formatVnd(p15)}</span>`;
+  document.getElementById('btnSelectPlan30').innerHTML = `<span>Mua &amp; Kích Hoạt ${escapeHtml(state.selectedPlanGrade)} + Tài Liệu Ngoài · ${formatVnd(p30)}</span>`;
   document.getElementById('card1GradeTag').textContent = state.selectedPlanGrade;
   document.getElementById('card2GradeTag').textContent = `${state.selectedPlanGrade} + Ngoài`;
   document.querySelectorAll('.selected-grade-inline').forEach((el) => {
@@ -204,7 +344,6 @@ function renderHeaderAndPlans() {
   document.getElementById('footerZaloPhone').textContent = zaloPhone;
   document.getElementById('ctaZaloPhone').textContent = zaloPhone;
 
-  // Auth Header Bar
   const guestBox = document.getElementById('guestAuthActions');
   const userBox = document.getElementById('userAuthActions');
   const btnAdmin = document.getElementById('btnOpenAdmin');
@@ -228,7 +367,7 @@ function renderHeaderAndPlans() {
 
     if (u.role === 'admin') {
       btnAdmin.classList.remove('hidden');
-      subBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-indigo cursor-pointer';
+      subBadge.className = 'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold badge-indigo cursor-pointer';
       subText.textContent = 'Quyền Admin Toàn Hệ Thống';
     } else {
       btnAdmin.classList.add('hidden');
@@ -236,13 +375,13 @@ function renderHeaderAndPlans() {
       const hasPending = state.myOrders.some((o) => o.status === 'pending');
       if (subs.length > 0) {
         const top = subs[0];
-        subBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-jade cursor-pointer';
+        subBadge.className = 'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold badge-jade cursor-pointer';
         subText.textContent = `${top.grade}${top.includesExtra ? ' + Ngoài' : ''} · Còn ${top.remainingDays} ngày`;
       } else if (hasPending) {
-        subBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-sky cursor-pointer';
+        subBadge.className = 'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold badge-sky cursor-pointer';
         subText.textContent = 'Đang chờ Admin kích hoạt';
       } else {
-        subBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium badge-stone cursor-pointer';
+        subBadge.className = 'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-xs font-medium badge-stone cursor-pointer';
         subText.textContent = 'Chưa có gói';
       }
     }
@@ -284,29 +423,38 @@ function getFilteredDecks() {
   });
 }
 
+function resetAllLibraryFilters() {
+  state.filterCategory = 'all';
+  state.filterGrade = 'all';
+  state.filterSubject = 'all';
+  state.searchQuery = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('btnClearSearch').classList.add('hidden');
+  document.querySelectorAll('.cat-filter-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === 'all' ? 'true' : 'false'));
+  document.querySelectorAll('.lib-grade-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.grade === 'all' ? 'true' : 'false'));
+  renderSubjectChips();
+  renderDecksGrid();
+}
+
 function renderDecksGrid() {
   const grid = document.getElementById('decksGrid');
   const list = getFilteredDecks();
+  const totalQs = list.reduce((sum, d) => sum + (d.totalQuestions || 0), 0);
+
   document.getElementById('catalogLiveStatus').textContent = `Hiển thị ${list.length} tài liệu`;
+  document.getElementById('catalogSummaryBar').textContent = `Hiển thị ${list.length}/${state.decks.length} tài liệu · ${totalQs} câu hỏi tương tác`;
 
   if (list.length === 0) {
     grid.innerHTML = `
       <div class="col-span-full card-editorial p-10 text-center space-y-3">
-        <div class="font-semibold text-base">Không có tài liệu nào khớp với bộ lọc hiện tại</div>
-        <p class="text-xs sm:text-sm text-secondary">Hãy thử chọn Mọi khối hoặc xóa từ khóa tìm kiếm.</p>
-        <button type="button" id="btnResetFilters" class="btn-ui btn-quiet text-xs">Xem tất cả tài liệu</button>
+        <div class="w-11 h-11 rounded-2xl badge-indigo flex items-center justify-center mx-auto">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <div class="font-bold text-base">Không có tài liệu nào khớp với bộ lọc hiện tại</div>
+        <p class="text-xs sm:text-sm text-secondary">Hãy thử chọn Mọi khối hoặc đặt lại bộ lọc tìm kiếm.</p>
+        <button type="button" id="btnResetFilters" class="btn-ui btn-quiet text-xs">Đặt lại toàn bộ bộ lọc</button>
       </div>`;
-    document.getElementById('btnResetFilters')?.addEventListener('click', () => {
-      state.filterCategory = 'all';
-      state.filterGrade = 'all';
-      state.filterSubject = 'all';
-      state.searchQuery = '';
-      document.getElementById('searchInput').value = '';
-      document.querySelectorAll('.cat-filter-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === 'all' ? 'true' : 'false'));
-      document.querySelectorAll('.lib-grade-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.grade === 'all' ? 'true' : 'false'));
-      renderSubjectChips();
-      renderDecksGrid();
-    });
+    document.getElementById('btnResetFilters')?.addEventListener('click', resetAllLibraryFilters);
     return;
   }
 
@@ -327,7 +475,10 @@ function renderDecksGrid() {
       const subjBadgeCls = getSubjectBadgeClass(deck.subject);
       let tierTag = '';
       if (unlocked) {
-        tierTag = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-jade">Đã mở trên TK</span>`;
+        tierTag = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-jade">
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Đã mở trên TK
+        </span>`;
       } else if (isExtra) {
         tierTag = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-violet">Tài liệu ngoài · Gói 30k</span>`;
       } else {
@@ -342,19 +493,20 @@ function renderDecksGrid() {
 
       const actionsHtml = unlocked
         ? `<div class="flex items-center gap-2 pt-3">
-             <button type="button" class="btn-play-deck btn-ui btn-indigo flex-1 !min-h-[40px] !px-3 text-xs" data-id="${deck.id}">
+             <button type="button" class="btn-play-deck btn-ui btn-indigo flex-1 !px-3 text-xs" data-id="${deck.id}">
+               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                <span>Mở toàn bộ đề</span>
              </button>
-             <a href="/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}" class="btn-ui btn-harmonious !min-h-[40px] !px-3.5 text-xs">
-               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+             <a href="/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}" class="btn-ui btn-harmonious !px-3.5 text-xs">
+               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                <span>Tải .HTML</span>
              </a>
            </div>`
         : `<div class="flex items-center gap-2 pt-3">
-             <button type="button" class="btn-play-deck btn-ui btn-quiet flex-1 !min-h-[40px] !px-3 text-xs" data-id="${deck.id}">
+             <button type="button" class="btn-play-deck btn-ui btn-quiet flex-1 !px-3 text-xs" data-id="${deck.id}">
                <span>Làm thử ${deck.previewLimit || 5} câu</span>
              </button>
-             <button type="button" class="btn-subscribe-deck btn-ui ${isExtra ? 'btn-harmonious' : 'btn-indigo'} flex-1 !min-h-[40px] !px-3 text-xs" data-id="${deck.id}">
+             <button type="button" class="btn-subscribe-deck btn-ui ${isExtra ? 'btn-harmonious' : 'btn-indigo'} flex-1 !px-3 text-xs" data-id="${deck.id}">
                <span>${isExtra ? 'Kích hoạt Gói 30k' : 'Kích hoạt Gói'}</span>
              </button>
            </div>`;
@@ -375,7 +527,7 @@ function renderDecksGrid() {
           </div>
 
           <div class="pt-4 mt-5 border-t border-hairline">
-            <p class="text-[11px] text-tertiary leading-normal">${escapeHtml(accessNote)}</p>
+            <p class="text-xs text-tertiary leading-normal">${escapeHtml(accessNote)}</p>
             ${actionsHtml}
           </div>
         </article>`;
@@ -400,21 +552,25 @@ function renderDecksGrid() {
   });
 }
 
-// --- AUTH MODAL (LOGIN / REGISTER) ---
+// --- AUTH MODAL ---
 function openAuthModal(mode = 'login', hint = '') {
   switchAuthTab(mode);
   document.getElementById('authModalHint').textContent =
     hint || 'Đăng nhập để đồng bộ gói học tập 2 tháng hoặc truy cập quyền Admin.';
-  document.getElementById('loginErrorMsg').classList.add('hidden');
-  document.getElementById('regErrorMsg').classList.add('hidden');
-  document.getElementById('authModal').classList.remove('hidden');
-  setTimeout(() => {
-    document.getElementById(mode === 'register' ? 'regDisplayName' : 'loginUsername').focus();
-  }, 50);
+  clearInlineError(document.getElementById('loginErrorMsg'), [
+    document.getElementById('loginUsername'),
+    document.getElementById('loginPassword')
+  ]);
+  clearInlineError(document.getElementById('regErrorMsg'), [
+    document.getElementById('regDisplayName'),
+    document.getElementById('regUsername'),
+    document.getElementById('regPassword')
+  ]);
+  showModal('authModal', mode === 'register' ? 'regDisplayName' : 'loginUsername');
 }
 
 function closeAuthModal() {
-  document.getElementById('authModal').classList.add('hidden');
+  hideModal('authModal');
 }
 
 function switchAuthTab(mode) {
@@ -426,7 +582,6 @@ function switchAuthTab(mode) {
   document.getElementById('registerForm').classList.toggle('hidden', isLogin);
 }
 
-// --- PURCHASE GATE: REQUIRE ACCOUNT FIRST SO PLAN ACTIVATES ON ACCOUNT ---
 function requestPlanPurchase({ planId = 'plan_30k', grade = 'Lớp 11', triggerDeck = null } = {}) {
   if (!state.currentUser) {
     state.pendingCheckout = { planId, grade, triggerDeck };
@@ -449,11 +604,11 @@ async function openAccountModal() {
   renderAccountModalContent();
   renderHeaderAndPlans();
   renderDecksGrid();
-  document.getElementById('accountModal').classList.remove('hidden');
+  showModal('accountModal', 'btnCloseAccount');
 }
 
 function closeAccountModal() {
-  document.getElementById('accountModal').classList.add('hidden');
+  hideModal('accountModal');
 }
 
 function renderAccountModalContent() {
@@ -508,11 +663,10 @@ function renderAccountModalContent() {
   }
 }
 
-// --- PLAYER MODAL ---
+// --- PLAYER MODAL WITH LOADING SKELETON ---
 function openPlayerModal(deck) {
   state.activePlayerDeck = deck;
   const unlocked = canCurrentUserAccessDeck(deck);
-  const modal = document.getElementById('playerModal');
   const badge = document.getElementById('playerModeBadge');
   const title = document.getElementById('playerModalTitle');
   const btnSub = document.getElementById('btnPlayerSubscribe');
@@ -520,6 +674,7 @@ function openPlayerModal(deck) {
   const btnDownload = document.getElementById('btnPlayerDownload');
   const btnNewTab = document.getElementById('btnPlayerNewTab');
   const iframe = document.getElementById('quizIframe');
+  const loader = document.getElementById('iframeLoader');
 
   title.textContent = deck.title;
   const targetUrl = unlocked
@@ -528,13 +683,13 @@ function openPlayerModal(deck) {
 
   if (unlocked) {
     badge.textContent = 'Đã mở khóa theo tài khoản';
-    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 badge-jade';
+    badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 badge-jade';
     btnSub.classList.add('hidden');
     btnDownload.classList.remove('hidden');
     btnDownload.href = `/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}`;
   } else {
     badge.textContent = `Làm thử ${deck.previewLimit || 5} câu`;
-    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 badge-indigo';
+    badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 badge-indigo';
     btnSub.classList.remove('hidden');
     btnSubText.textContent =
       deck.category === 'extra'
@@ -543,17 +698,23 @@ function openPlayerModal(deck) {
     btnDownload.classList.add('hidden');
   }
 
+  loader.classList.remove('hidden');
   btnNewTab.href = targetUrl;
+  iframe.onload = () => {
+    loader.classList.add('hidden');
+  };
   iframe.src = targetUrl;
-  modal.classList.remove('hidden');
+  showModal('playerModal', 'btnClosePlayer');
 }
 
 function closePlayerModal() {
-  document.getElementById('playerModal').classList.add('hidden');
-  document.getElementById('quizIframe').src = 'about:blank';
+  hideModal('playerModal');
+  const iframe = document.getElementById('quizIframe');
+  iframe.onload = null;
+  iframe.src = 'about:blank';
 }
 
-// --- CHECKOUT MODAL (BUY PLAN -> ACTIVATE LOGGED-IN ACCOUNT) ---
+// --- CHECKOUT MODAL ---
 let pendingTriggerDeck = null;
 
 function openCheckoutModal({ planId = 'plan_30k', grade = 'Lớp 11', triggerDeck = null } = {}) {
@@ -568,9 +729,10 @@ function openCheckoutModal({ planId = 'plan_30k', grade = 'Lớp 11', triggerDec
 
   updateCheckoutQrDetails();
   document.getElementById('unlockCodeInput').value = '';
-  document.getElementById('unlockErrorMsg').classList.add('hidden');
+  clearInlineError(document.getElementById('unlockErrorMsg'), [document.getElementById('unlockCodeInput')]);
+  clearInlineError(document.getElementById('orderErrorMsg'), [document.getElementById('orderBuyerContact')]);
   document.getElementById('orderSuccessMsg').classList.add('hidden');
-  document.getElementById('checkoutModal').classList.remove('hidden');
+  showModal('checkoutModal', 'orderBuyerContact');
 }
 
 function updateCheckoutQrDetails() {
@@ -615,13 +777,16 @@ function updateCheckoutQrDetails() {
 }
 
 function closeCheckoutModal() {
-  document.getElementById('checkoutModal').classList.add('hidden');
+  hideModal('checkoutModal');
 }
 
-async function redeemCodeIntoAccount(rawCode, errorElement = null) {
-  const code = String(rawCode || '').trim();
-  if (!code) return false;
-  if (errorElement) errorElement.classList.add('hidden');
+async function redeemCodeIntoAccount(rawCode, errorElement = null, inputEl = null) {
+  const code = String(rawCode || '').replace(/[\s]+/g, '').toUpperCase();
+  if (!code) {
+    if (errorElement) showInlineError(errorElement, [inputEl], 'Vui lòng nhập mã kích hoạt gói');
+    return false;
+  }
+  clearInlineError(errorElement, [inputEl]);
 
   const res = await fetch('/api/subscriptions/activate', {
     method: 'POST',
@@ -631,8 +796,7 @@ async function redeemCodeIntoAccount(rawCode, errorElement = null) {
   const out = await res.json();
   if (!out.ok) {
     if (errorElement) {
-      errorElement.textContent = out.error || 'Mã kích hoạt chưa chính xác';
-      errorElement.classList.remove('hidden');
+      showInlineError(errorElement, [inputEl], out.error || 'Mã kích hoạt chưa chính xác');
     } else {
       showToast(out.error || 'Mã kích hoạt chưa chính xác');
     }
@@ -656,7 +820,7 @@ async function redeemCodeIntoAccount(rawCode, errorElement = null) {
   return true;
 }
 
-// --- ADMIN STUDIO (ADMIN ACCOUNT ONLY) ---
+// --- ADMIN STUDIO ---
 async function openAdminModal() {
   if (!state.currentUser || state.currentUser.role !== 'admin') {
     openAuthModal('login', 'Đăng nhập bằng Tài khoản Admin để mở Bảng Quản Trị.');
@@ -667,11 +831,11 @@ async function openAdminModal() {
     openAuthModal('login', 'Phiên Admin đã hết hạn — vui lòng đăng nhập lại.');
     return;
   }
-  document.getElementById('adminModal').classList.remove('hidden');
+  showModal('adminModal', 'btnCloseAdmin');
 }
 
 function closeAdminModal() {
-  document.getElementById('adminModal').classList.add('hidden');
+  hideModal('adminModal');
 }
 
 async function adminFetch(url, options = {}) {
@@ -712,7 +876,6 @@ function renderAdminDashboard() {
   document.getElementById('admTabDeckCount').textContent = d.decks.length;
   document.getElementById('admTabOrderBadge').textContent = d.stats.pendingOrders;
 
-  // 1. Orders list (1-click approve -> direct account activation!)
   const ordersWrap = document.getElementById('admOrdersList');
   ordersWrap.innerHTML =
     d.orders.length === 0
@@ -722,34 +885,35 @@ function renderAdminDashboard() {
             (o) => `
           <div class="bg-subtle p-4 rounded-2xl border border-hairline space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <strong class="text-xs sm:text-sm">${escapeHtml(o.buyerName)} ${o.username ? `<span class="text-indigo-600 dark:text-sky-400 font-mono-num">(@${escapeHtml(o.username)})</span>` : ''}</strong>
+              <strong class="text-xs sm:text-sm">${escapeHtml(o.buyerName)} ${o.username ? `<span class="text-indigo-700 dark:text-sky-300 font-mono-num">(@${escapeHtml(o.username)})</span>` : ''}</strong>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${o.status === 'approved' ? 'badge-jade' : 'badge-indigo'}">
                 ${o.status === 'approved' ? 'Đã kích hoạt TK' : 'Chờ duyệt'}
               </span>
             </div>
-            <div class="text-xs text-secondary">${escapeHtml(o.planTitle)} · <strong class="font-mono-num text-teal-700 dark:text-teal-400">${formatVnd(o.amount)}</strong></div>
-            <div class="text-[11px] text-tertiary font-mono-num">Zalo/LH: ${escapeHtml(o.buyerContact)} · CK: ${escapeHtml(o.transferNote || '--')}</div>
+            <div class="text-xs text-secondary">${escapeHtml(o.planTitle)} · <strong class="font-mono-num text-teal-700 dark:text-teal-300">${formatVnd(o.amount)}</strong></div>
+            <div class="text-xs text-tertiary font-mono-num">Zalo/LH: ${escapeHtml(o.buyerContact)} · CK: ${escapeHtml(o.transferNote || '--')}</div>
             ${
               o.status === 'approved'
-                ? `<div class="text-[11px] text-teal-700 dark:text-teal-400 font-semibold">Tài khoản học viên đã được mở gói tự động 60 ngày.</div>`
-                : `<button type="button" class="btn-approve-order btn-ui btn-harmonious !min-h-[36px] !px-3 text-xs w-full" data-id="${o.id}">Duyệt &amp; Kích Hoạt Tài Khoản Ngay</button>`
+                ? `<div class="text-xs text-teal-700 dark:text-teal-300 font-semibold">Tài khoản học viên đã mở gói tự động 60 ngày.</div>`
+                : `<button type="button" class="btn-approve-order btn-ui btn-harmonious !px-3 text-xs w-full" data-id="${o.id}">Duyệt &amp; Kích Hoạt Tài Khoản Ngay</button>`
             }
           </div>`
           )
           .join('');
 
   ordersWrap.querySelectorAll('.btn-approve-order').forEach((b) => {
-    b.addEventListener('click', async () => {
-      const res = await adminFetch(`/api/admin/orders/${b.dataset.id}/approve`, { method: 'POST' });
-      const out = await res.json();
-      if (out.ok) {
-        showToast('Đã duyệt đơn & kích hoạt gói 2 tháng trực tiếp vào tài khoản học viên!');
-        await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
-      }
-    });
+    b.addEventListener('click', () =>
+      withBusyButton(b, 'Đang kích hoạt...', async () => {
+        const res = await adminFetch(`/api/admin/orders/${b.dataset.id}/approve`, { method: 'POST' });
+        const out = await res.json();
+        if (out.ok) {
+          showToast('Đã duyệt đơn & kích hoạt gói 2 tháng trực tiếp vào tài khoản học viên!');
+          await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+        }
+      })
+    );
   });
 
-  // 2. Registered Users list (manual 1-click grant / revoke!)
   const usersWrap = document.getElementById('admUsersList');
   const studentUsers = (d.users || []).filter((u) => u.role !== 'admin');
   usersWrap.innerHTML =
@@ -762,9 +926,9 @@ function renderAdminDashboard() {
                 ? u.activeSubscriptions
                     .map(
                       (s) =>
-                        `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-jade">
-                          ${escapeHtml(s.grade)}${s.includesExtra ? ' + Ngoài (30k)' : ' (15k)'} · còn ${s.remainingDays}d
-                          <button type="button" class="btn-revoke-sub text-red-600 font-bold ml-1 cursor-pointer" data-uid="${u.id}" data-sid="${s.id}" title="Thu hồi gói">×</button>
+                        `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold badge-jade">
+                          <span>${escapeHtml(s.grade)}${s.includesExtra ? ' + Ngoài (30k)' : ' (15k)'} · còn ${s.remainingDays}d</span>
+                          <button type="button" class="btn-revoke-sub w-5 h-5 rounded-full hover:bg-red-500/20 text-red-700 dark:text-red-300 font-bold inline-flex items-center justify-center cursor-pointer" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-sid="${s.id}" aria-label="Thu hồi gói của ${escapeHtml(u.username)}">×</button>
                         </span>`
                     )
                     .join(' ')
@@ -775,9 +939,9 @@ function renderAdminDashboard() {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <strong class="text-sm">${escapeHtml(u.displayName)}</strong>
-                    <span class="text-xs font-mono-num text-indigo-600 dark:text-sky-400 ml-1">@${escapeHtml(u.username)}</span>
+                    <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300 ml-1">@${escapeHtml(u.username)}</span>
                   </div>
-                  <select class="adm-user-grade input-ui !w-auto !min-h-[32px] !py-1 !px-2.5 text-xs" data-uid="${u.id}">
+                  <select class="adm-user-grade input-ui !w-auto !min-h-[38px] !py-1.5 !px-3 text-xs" aria-label="Chọn khối lớp cho ${escapeHtml(u.username)}" data-uid="${u.id}">
                     <option value="Lớp 10" ${u.defaultGrade === 'Lớp 10' ? 'selected' : ''}>Lớp 10</option>
                     <option value="Lớp 11" ${u.defaultGrade === 'Lớp 11' ? 'selected' : ''}>Lớp 11</option>
                     <option value="Lớp 12" ${u.defaultGrade === 'Lớp 12' ? 'selected' : ''}>Lớp 12</option>
@@ -785,10 +949,10 @@ function renderAdminDashboard() {
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">${subsHtml}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1">
-                  <button type="button" class="btn-grant-user btn-ui btn-indigo !min-h-[32px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_15k">
+                  <button type="button" class="btn-grant-user btn-ui btn-indigo !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_15k">
                     + Kích hoạt Gói 15k (2 tháng)
                   </button>
-                  <button type="button" class="btn-grant-user btn-ui btn-harmonious !min-h-[32px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_30k">
+                  <button type="button" class="btn-grant-user btn-ui btn-harmonious !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_30k">
                     + Kích hoạt Gói 30k + Ngoài
                   </button>
                 </div>
@@ -797,31 +961,38 @@ function renderAdminDashboard() {
           .join('');
 
   usersWrap.querySelectorAll('.btn-grant-user').forEach((b) => {
-    b.addEventListener('click', async () => {
-      const uid = b.dataset.uid;
-      const gradeEl = usersWrap.querySelector(`.adm-user-grade[data-uid="${uid}"]`);
-      const grade = gradeEl ? gradeEl.value : 'Lớp 11';
-      const res = await adminFetch(`/api/admin/users/${uid}/grant`, {
-        method: 'POST',
-        body: JSON.stringify({ planId: b.dataset.plan, grade })
-      });
-      const out = await res.json();
-      if (out.ok) {
-        showToast(`Đã kích hoạt ${out.subscription.planName} (${grade}) cho @${out.user.username}`);
-        await refreshAdminDashboard();
-      }
-    });
+    b.addEventListener('click', () =>
+      withBusyButton(b, 'Đang cấp gói...', async () => {
+        const uid = b.dataset.uid;
+        const gradeEl = usersWrap.querySelector(`.adm-user-grade[data-uid="${uid}"]`);
+        const grade = gradeEl ? gradeEl.value : 'Lớp 11';
+        const res = await adminFetch(`/api/admin/users/${uid}/grant`, {
+          method: 'POST',
+          body: JSON.stringify({ planId: b.dataset.plan, grade })
+        });
+        const out = await res.json();
+        if (out.ok) {
+          showToast(`Đã kích hoạt ${out.subscription.planName} (${grade}) cho @${out.user.username}`);
+          await refreshAdminDashboard();
+        }
+      })
+    );
   });
 
   usersWrap.querySelectorAll('.btn-revoke-sub').forEach((b) => {
     b.addEventListener('click', async () => {
+      const confirmed = await askConfirm({
+        title: 'Thu hồi gói học tập?',
+        description: `Bạn có chắc muốn thu hồi gói đang hoạt động trên tài khoản @${b.dataset.uname}?`,
+        confirmLabel: 'Thu hồi gói'
+      });
+      if (!confirmed) return;
       await adminFetch(`/api/admin/users/${b.dataset.uid}/subscriptions/${b.dataset.sid}`, { method: 'DELETE' });
       showToast('Đã thu hồi gói khỏi tài khoản học viên');
       await refreshAdminDashboard();
     });
   });
 
-  // 3. Decks List
   const decksWrap = document.getElementById('admDecksList');
   decksWrap.innerHTML = d.decks
     .map((dk) => {
@@ -840,10 +1011,10 @@ function renderAdminDashboard() {
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" class="btn-switch-cat btn-ui btn-quiet !min-h-[34px] !px-3 text-xs" data-id="${dk.id}" data-cat="${dk.category}">
+            <button type="button" class="btn-switch-cat btn-ui btn-quiet !min-h-[38px] !px-3.5 text-xs" data-id="${dk.id}" data-cat="${dk.category}">
               ${isExtra ? 'Chuyển sang Theo lớp' : 'Chuyển sang Tài liệu ngoài'}
             </button>
-            <button type="button" class="btn-delete-deck btn-ui !min-h-[34px] !px-3 text-xs bg-red-600 hover:bg-red-700 text-white" data-id="${dk.id}">
+            <button type="button" class="btn-delete-deck btn-ui btn-danger !min-h-[38px] !px-3.5 text-xs" data-id="${dk.id}" data-title="${escapeHtml(dk.title)}">
               Xóa
             </button>
           </div>
@@ -852,27 +1023,33 @@ function renderAdminDashboard() {
     .join('');
 
   decksWrap.querySelectorAll('.btn-switch-cat').forEach((b) => {
-    b.addEventListener('click', async () => {
-      const nextCat = b.dataset.cat === 'extra' ? 'class' : 'extra';
-      await adminFetch(`/api/admin/decks/${b.dataset.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ category: nextCat })
-      });
-      showToast('Đã cập nhật phân loại tài liệu');
-      await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
-    });
+    b.addEventListener('click', () =>
+      withBusyButton(b, 'Đang lưu...', async () => {
+        const nextCat = b.dataset.cat === 'extra' ? 'class' : 'extra';
+        await adminFetch(`/api/admin/decks/${b.dataset.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ category: nextCat })
+        });
+        showToast('Đã cập nhật phân loại tài liệu');
+        await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+      })
+    );
   });
 
   decksWrap.querySelectorAll('.btn-delete-deck').forEach((b) => {
     b.addEventListener('click', async () => {
-      if (!window.confirm('Xóa tài liệu này khỏi thư viện?')) return;
+      const confirmed = await askConfirm({
+        title: 'Xóa tài liệu khỏi thư viện?',
+        description: `Tài liệu "${b.dataset.title}" sẽ bị gỡ vĩnh viễn khỏi thư viện. Thao tác này không thể hoàn tác.`,
+        confirmLabel: 'Xóa vĩnh viễn'
+      });
+      if (!confirmed) return;
       await adminFetch(`/api/admin/decks/${b.dataset.id}`, { method: 'DELETE' });
-      showToast('Đã xóa tài liệu');
+      showToast('Đã xóa tài liệu khỏi thư viện');
       await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
     });
   });
 
-  // 4. Settings
   const s = d.settings;
   document.getElementById('setBankName').value = s.bankName || 'QR Đa Năng (50+ Ngân hàng & ZaloPay)';
   document.getElementById('setAccountNo').value = s.accountNo || '';
@@ -930,6 +1107,34 @@ async function handleSelectedHtmlFiles(fileList) {
 
 // --- EVENT WIRING ---
 function bindEvents() {
+  // Password Visibility Toggles
+  document.querySelectorAll('.btn-pw-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      btn.querySelector('.icon-eye')?.classList.toggle('hidden', show);
+      btn.querySelector('.icon-eye-off')?.classList.toggle('hidden', !show);
+    });
+  });
+
+  // Confirm Dialog Buttons
+  document.getElementById('btnConfirmCancel').addEventListener('click', () => resolveConfirm(false));
+  document.getElementById('btnConfirmAccept').addEventListener('click', () => resolveConfirm(true));
+
+  // Backdrop click dismissal on eligible modals
+  document.querySelectorAll('.modal-layer[data-backdrop-dismiss="true"]').forEach((layer) => {
+    layer.addEventListener('mousedown', (e) => {
+      if (e.target === layer) {
+        if (layer.id === 'confirmModal') resolveConfirm(false);
+        else hideModal(layer.id);
+      }
+    });
+  });
+
   // Grade Selector
   document.querySelectorAll('.plan-grade-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -941,7 +1146,6 @@ function bindEvents() {
     });
   });
 
-  // Plan Purchase Buttons -> Gate on Account
   document.getElementById('btnSelectPlan15').addEventListener('click', () => {
     requestPlanPurchase({ planId: 'plan_15k', grade: state.selectedPlanGrade });
   });
@@ -949,7 +1153,7 @@ function bindEvents() {
     requestPlanPurchase({ planId: 'plan_30k', grade: state.selectedPlanGrade });
   });
 
-  // Auth Modal triggers
+  // Auth Modal triggers & immediate error clearing on input
   document.getElementById('btnOpenLogin').addEventListener('click', () => {
     state.pendingCheckout = null;
     openAuthModal('login');
@@ -967,76 +1171,117 @@ function bindEvents() {
   document.getElementById('tabAuthLogin').addEventListener('click', () => switchAuthTab('login'));
   document.getElementById('tabAuthRegister').addEventListener('click', () => switchAuthTab('register'));
 
-  // Login Submit
-  document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const errEl = document.getElementById('loginErrorMsg');
-    errEl.classList.add('hidden');
-
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        username: document.getElementById('loginUsername').value,
-        password: document.getElementById('loginPassword').value
-      })
+  ['loginUsername', 'loginPassword'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearInlineError(document.getElementById('loginErrorMsg'), [
+        document.getElementById('loginUsername'),
+        document.getElementById('loginPassword')
+      ]);
     });
-    const out = await res.json();
-    if (!out.ok) {
-      errEl.textContent = out.error || 'Sai tên đăng nhập hoặc mật khẩu';
-      errEl.classList.remove('hidden');
+  });
+  ['regDisplayName', 'regUsername', 'regPassword'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearInlineError(document.getElementById('regErrorMsg'), [
+        document.getElementById('regDisplayName'),
+        document.getElementById('regUsername'),
+        document.getElementById('regPassword')
+      ]);
+    });
+  });
+
+  // Login Submit
+  document.getElementById('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const uEl = document.getElementById('loginUsername');
+    const pEl = document.getElementById('loginPassword');
+    const errEl = document.getElementById('loginErrorMsg');
+    const username = uEl.value.trim();
+    const password = pEl.value;
+
+    if (!username || !password) {
+      showInlineError(errEl, [!username ? uEl : null, !password ? pEl : null], 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
+      (!username ? uEl : pEl).focus();
       return;
     }
 
-    setSession(out.authToken, out.user);
-    e.target.reset();
-    closeAuthModal();
-    await loadBootstrap();
-    showToast(`Xin chào ${out.user.displayName}!`);
+    withBusyButton(document.getElementById('btnSubmitLogin'), 'Đang đăng nhập...', async () => {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        showInlineError(errEl, [uEl, pEl], out.error || 'Sai tên đăng nhập hoặc mật khẩu');
+        return;
+      }
 
-    if (out.user.role === 'admin' && !state.pendingCheckout) {
-      openAdminModal();
-    } else if (state.pendingCheckout) {
-      const next = state.pendingCheckout;
-      state.pendingCheckout = null;
-      openCheckoutModal(next);
-    }
+      setSession(out.authToken, out.user);
+      e.target.reset();
+      closeAuthModal();
+      await loadBootstrap();
+      showToast(`Xin chào ${out.user.displayName}!`);
+
+      if (out.user.role === 'admin' && !state.pendingCheckout) {
+        openAdminModal();
+      } else if (state.pendingCheckout) {
+        const next = state.pendingCheckout;
+        state.pendingCheckout = null;
+        openCheckoutModal(next);
+      }
+    });
   });
 
   // Register Submit
-  document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  document.getElementById('registerForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    const nameEl = document.getElementById('regDisplayName');
+    const uEl = document.getElementById('regUsername');
+    const pEl = document.getElementById('regPassword');
     const errEl = document.getElementById('regErrorMsg');
-    errEl.classList.add('hidden');
 
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        displayName: document.getElementById('regDisplayName').value,
-        username: document.getElementById('regUsername').value,
-        defaultGrade: document.getElementById('regGrade').value,
-        password: document.getElementById('regPassword').value
-      })
-    });
-    const out = await res.json();
-    if (!out.ok) {
-      errEl.textContent = out.error || 'Không thể tạo tài khoản';
-      errEl.classList.remove('hidden');
+    const displayName = nameEl.value.trim();
+    const username = uEl.value.replace(/\s+/g, '').toLowerCase();
+    const password = pEl.value;
+
+    if (!displayName || username.length < 3 || password.length < 4) {
+      showInlineError(
+        errEl,
+        [!displayName ? nameEl : null, username.length < 3 ? uEl : null, password.length < 4 ? pEl : null],
+        'Vui lòng nhập Họ tên, Tên đăng nhập (>= 3 ký tự) và Mật khẩu (>= 4 ký tự)'
+      );
       return;
     }
 
-    setSession(out.authToken, out.user);
-    e.target.reset();
-    closeAuthModal();
-    await loadBootstrap();
-    showToast(`Đã tạo tài khoản @${out.user.username} thành công!`);
+    withBusyButton(document.getElementById('btnSubmitRegister'), 'Đang tạo tài khoản...', async () => {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          displayName,
+          username,
+          defaultGrade: document.getElementById('regGrade').value,
+          password
+        })
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        showInlineError(errEl, [uEl], out.error || 'Không thể tạo tài khoản');
+        return;
+      }
 
-    if (state.pendingCheckout) {
-      const next = state.pendingCheckout;
-      state.pendingCheckout = null;
-      openCheckoutModal(next);
-    }
+      setSession(out.authToken, out.user);
+      e.target.reset();
+      closeAuthModal();
+      await loadBootstrap();
+      showToast(`Đã tạo tài khoản @${out.user.username} thành công!`);
+
+      if (state.pendingCheckout) {
+        const next = state.pendingCheckout;
+        state.pendingCheckout = null;
+        openCheckoutModal(next);
+      }
+    });
   });
 
   // Account Profile Modal
@@ -1058,17 +1303,31 @@ function bindEvents() {
     await loadBootstrap();
     showToast('Đã đăng xuất tài khoản');
   });
-  document.getElementById('accRedeemCodeForm').addEventListener('submit', async (e) => {
+  document.getElementById('accRedeemCodeForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('accRedeemInput');
-    const ok = await redeemCodeIntoAccount(input.value);
-    if (ok) input.value = '';
+    withBusyButton(document.getElementById('btnSubmitAccRedeem'), 'Đang kích hoạt...', async () => {
+      const ok = await redeemCodeIntoAccount(input.value);
+      if (ok) input.value = '';
+    });
   });
 
-  // Library Filters
-  document.getElementById('searchInput').addEventListener('input', (e) => {
+  // Search Input + Clear Button
+  const searchInput = document.getElementById('searchInput');
+  const btnClearSearch = document.getElementById('btnClearSearch');
+  searchInput.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
+    btnClearSearch.classList.toggle('hidden', !state.searchQuery);
+    btnClearSearch.classList.toggle('inline-flex', Boolean(state.searchQuery));
     renderDecksGrid();
+  });
+  btnClearSearch.addEventListener('click', () => {
+    searchInput.value = '';
+    state.searchQuery = '';
+    btnClearSearch.classList.add('hidden');
+    btnClearSearch.classList.remove('inline-flex');
+    renderDecksGrid();
+    searchInput.focus();
   });
 
   document.querySelectorAll('.cat-filter-btn').forEach((btn) => {
@@ -1118,48 +1377,70 @@ function bindEvents() {
   document.getElementById('modalPlanSelect').addEventListener('change', updateCheckoutQrDetails);
   document.getElementById('modalGradeSelect').addEventListener('change', updateCheckoutQrDetails);
 
-  document.getElementById('btnCopyAccNo').addEventListener('click', () => {
-    copyText(document.getElementById('qrAccNo').textContent, 'Đã sao chép Số tài khoản');
+  document.getElementById('btnCopyAccNo').addEventListener('click', (e) => {
+    copyTextWithButtonFeedback(document.getElementById('qrAccNo').textContent, e.currentTarget, 'Đã sao chép Số tài khoản');
   });
-  document.getElementById('btnCopyAmount').addEventListener('click', () => {
+  document.getElementById('btnCopyAmount').addEventListener('click', (e) => {
     const raw = document.getElementById('qrAmount').dataset.rawAmount || '15000';
-    copyText(raw, `Đã sao chép số tiền: ${raw}`);
+    copyTextWithButtonFeedback(raw, e.currentTarget, `Đã sao chép số tiền: ${raw}`);
   });
-  document.getElementById('btnCopyMemo').addEventListener('click', () => {
-    copyText(document.getElementById('qrMemo').textContent, 'Đã sao chép Nội dung chuyển khoản');
+  document.getElementById('btnCopyMemo').addEventListener('click', (e) => {
+    copyTextWithButtonFeedback(document.getElementById('qrMemo').textContent, e.currentTarget, 'Đã sao chép Nội dung chuyển khoản');
   });
 
-  document.getElementById('orderNotifyForm').addEventListener('submit', async (e) => {
+  document.getElementById('orderBuyerContact').addEventListener('input', (e) => {
+    clearInlineError(document.getElementById('orderErrorMsg'), [e.target]);
+  });
+
+  document.getElementById('orderNotifyForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const payload = {
-      planId: document.getElementById('modalPlanSelect').value,
-      grade: document.getElementById('modalGradeSelect').value,
-      buyerContact: document.getElementById('orderBuyerContact').value,
-      transferNote: document.getElementById('qrMemo').textContent
-    };
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: authHeaders({ 'content-type': 'application/json' }),
-      body: JSON.stringify(payload)
-    });
-    const out = await res.json();
-    if (out.ok) {
-      const msg = document.getElementById('orderSuccessMsg');
-      msg.textContent = `Đã ghi nhận đơn cho tài khoản @${state.currentUser?.username || 'của bạn'}! Ngay khi Admin bấm Duyệt, tài khoản sẽ tự động mở khóa gói 2 tháng.`;
-      msg.classList.remove('hidden');
-      e.target.reset();
-      await loadBootstrap();
-      showToast('Đã gửi yêu cầu kích hoạt tài khoản tới Admin');
-    } else {
-      showToast(out.error || 'Không thể gửi đơn');
+    const contactInput = document.getElementById('orderBuyerContact');
+    const errEl = document.getElementById('orderErrorMsg');
+    // Forgiving phone format: accept spaces, dots, hyphens
+    const cleanPhone = contactInput.value.replace(/[\s.\-()]+/g, '').trim();
+    if (cleanPhone.length < 8) {
+      showInlineError(errEl, [contactInput], 'Vui lòng nhập số Zalo hoặc SĐT hợp lệ (ít nhất 8 chữ số)');
+      contactInput.focus();
+      return;
     }
+
+    withBusyButton(document.getElementById('btnSubmitOrder'), 'Đang gửi xác nhận...', async () => {
+      const payload = {
+        planId: document.getElementById('modalPlanSelect').value,
+        grade: document.getElementById('modalGradeSelect').value,
+        buyerContact: cleanPhone,
+        transferNote: document.getElementById('qrMemo').textContent
+      };
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: authHeaders({ 'content-type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json();
+      if (out.ok) {
+        const msg = document.getElementById('orderSuccessMsg');
+        msg.textContent = `Đã ghi nhận đơn cho tài khoản @${state.currentUser?.username || 'của bạn'}! Ngay khi Admin bấm Duyệt, tài khoản sẽ tự động mở khóa gói 2 tháng.`;
+        msg.classList.remove('hidden');
+        e.target.reset();
+        await loadBootstrap();
+        showToast('Đã gửi yêu cầu kích hoạt tài khoản tới Admin');
+      } else {
+        showInlineError(errEl, [contactInput], out.error || 'Không thể gửi đơn');
+      }
+    });
   });
 
-  document.getElementById('modalActivateForm').addEventListener('submit', async (e) => {
+  document.getElementById('unlockCodeInput').addEventListener('input', (e) => {
+    clearInlineError(document.getElementById('unlockErrorMsg'), [e.target]);
+  });
+
+  document.getElementById('modalActivateForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('unlockCodeInput');
     const errEl = document.getElementById('unlockErrorMsg');
-    await redeemCodeIntoAccount(input.value, errEl);
+    withBusyButton(document.getElementById('btnSubmitCodeModal'), 'Đang kích hoạt...', async () => {
+      await redeemCodeIntoAccount(input.value, errEl, input);
+    });
   });
 
   // Admin Studio
@@ -1191,45 +1472,47 @@ function bindEvents() {
     if (e.target.files?.length) handleSelectedHtmlFiles(e.target.files);
   });
 
-  document.getElementById('adminUploadForm').addEventListener('submit', async (e) => {
+  document.getElementById('adminUploadForm').addEventListener('submit', (e) => {
     e.preventDefault();
     if (!state.stagedFiles.length) {
       showToast('Vui lòng chọn file .HTML trước khi đăng');
       return;
     }
 
-    const category = document.getElementById('upCategory').value;
-    const grade = document.getElementById('upGrade').value;
-    const previewLimit = Number(document.getElementById('upPreviewLimit').value || 5);
+    withBusyButton(document.getElementById('btnPublishDeck'), 'Đang đăng tài liệu...', async () => {
+      const category = document.getElementById('upCategory').value;
+      const grade = document.getElementById('upGrade').value;
+      const previewLimit = Number(document.getElementById('upPreviewLimit').value || 5);
 
-    let count = 0;
-    for (const f of state.stagedFiles) {
-      const payload = {
-        filename: f.filename,
-        htmlContent: f.htmlContent,
-        category,
-        grade,
-        previewLimit
-      };
-      if (state.stagedFiles.length === 1) {
-        payload.title = document.getElementById('upTitle').value;
-        payload.subtitle = document.getElementById('upSubtitle').value;
-        payload.subject = document.getElementById('upSubject').value;
+      let count = 0;
+      for (const f of state.stagedFiles) {
+        const payload = {
+          filename: f.filename,
+          htmlContent: f.htmlContent,
+          category,
+          grade,
+          previewLimit
+        };
+        if (state.stagedFiles.length === 1) {
+          payload.title = document.getElementById('upTitle').value;
+          payload.subtitle = document.getElementById('upSubtitle').value;
+          payload.subject = document.getElementById('upSubject').value;
+        }
+        const res = await adminFetch('/api/admin/decks', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) count++;
       }
-      const res = await adminFetch('/api/admin/decks', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) count++;
-    }
 
-    state.stagedFiles = [];
-    e.target.reset();
-    document.getElementById('upPreviewLimit').value = 5;
-    document.getElementById('analyzedFileBanner').classList.add('hidden');
-    showToast(`Đã đăng ${count} tài liệu mới`);
-    await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
-    switchAdminTab('decks');
+      state.stagedFiles = [];
+      e.target.reset();
+      document.getElementById('upPreviewLimit').value = 5;
+      document.getElementById('analyzedFileBanner').classList.add('hidden');
+      showToast(`Đã đăng ${count} tài liệu mới`);
+      await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+      switchAdminTab('decks');
+    });
   });
 
   let stagedCustomQrDataUrl = '';
@@ -1251,38 +1534,40 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('adminSettingsForm').addEventListener('submit', async (e) => {
+  document.getElementById('adminSettingsForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const newPass = document.getElementById('setAdminPassword').value.trim();
-    const zaloPhone = document.getElementById('setZaloPhone').value.trim();
-    const payload = {
-      bankName: document.getElementById('setBankName').value,
-      accountNo: document.getElementById('setAccountNo').value,
-      accountName: document.getElementById('setAccountName').value,
-      zaloPhone,
-      zaloUrl: document.getElementById('setZaloUrl').value || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`,
-      planClassPrice: Number(document.getElementById('setPlanClassPrice').value || 15000),
-      planExtraPrice: Number(document.getElementById('setPlanExtraPrice').value || 30000),
-      planDurationDays: Number(document.getElementById('setPlanDurationDays').value || 60),
-      shopName: document.getElementById('setShopName').value,
-      shopTagline: document.getElementById('setShopTagline').value
-    };
-    if (stagedCustomQrDataUrl) payload.qrImageUrl = stagedCustomQrDataUrl;
-    if (newPass.length >= 4) payload.adminPassword = newPass;
+    withBusyButton(document.getElementById('btnSaveSettings'), 'Đang lưu...', async () => {
+      const newPass = document.getElementById('setAdminPassword').value.trim();
+      const zaloPhone = document.getElementById('setZaloPhone').value.trim();
+      const payload = {
+        bankName: document.getElementById('setBankName').value,
+        accountNo: document.getElementById('setAccountNo').value,
+        accountName: document.getElementById('setAccountName').value,
+        zaloPhone,
+        zaloUrl: document.getElementById('setZaloUrl').value || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`,
+        planClassPrice: Number(document.getElementById('setPlanClassPrice').value || 15000),
+        planExtraPrice: Number(document.getElementById('setPlanExtraPrice').value || 30000),
+        planDurationDays: Number(document.getElementById('setPlanDurationDays').value || 60),
+        shopName: document.getElementById('setShopName').value,
+        shopTagline: document.getElementById('setShopTagline').value
+      };
+      if (stagedCustomQrDataUrl) payload.qrImageUrl = stagedCustomQrDataUrl;
+      if (newPass.length >= 4) payload.adminPassword = newPass;
 
-    const res = await adminFetch('/api/admin/settings', {
-      method: 'PUT',
-      body: JSON.stringify(payload)
+      const res = await adminFetch('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json();
+      if (out.ok) {
+        document.getElementById('setAdminPassword').value = '';
+        showToast('Đã lưu cấu hình hệ thống & tài khoản Admin');
+        await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+      }
     });
-    const out = await res.json();
-    if (out.ok) {
-      document.getElementById('setAdminPassword').value = '';
-      showToast('Đã lưu cấu hình hệ thống & tài khoản Admin');
-      await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
-    }
   });
 
-  // Auto-refresh account status when student returns to browser tab
+  // Auto-refresh account status on window focus
   window.addEventListener('focus', async () => {
     if (state.authToken && state.currentUser?.role === 'user') {
       const prevCount = state.currentUser.activeSubscriptions?.length || 0;
@@ -1295,13 +1580,14 @@ function bindEvents() {
     }
   });
 
+  // Global Keyboard Focus Trap + Topmost Escape Handler
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (!document.getElementById('authModal').classList.contains('hidden')) closeAuthModal();
-      else if (!document.getElementById('accountModal').classList.contains('hidden')) closeAccountModal();
-      else if (!document.getElementById('checkoutModal').classList.contains('hidden')) closeCheckoutModal();
-      else if (!document.getElementById('playerModal').classList.contains('hidden')) closePlayerModal();
-      else if (!document.getElementById('adminModal').classList.contains('hidden')) closeAdminModal();
+    handleModalFocusTrap(e);
+    if (e.key === 'Escape' && modalStack.length > 0) {
+      const topId = modalStack[modalStack.length - 1].id;
+      if (topId === 'confirmModal') resolveConfirm(false);
+      else if (topId === 'playerModal') closePlayerModal();
+      else hideModal(topId);
     }
   });
 }
