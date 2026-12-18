@@ -3,14 +3,27 @@
 
 const STORAGE_KEYS = {
   THEME: 'decuong_theme_v3',
-  AUTH_TOKEN: 'decuong_auth_token_v3'
+  AUTH_TOKEN: 'decuong_auth_token_v3',
+  DEVICE_ID: 'decuong_device_id_v1'
 };
+
+function getOrCreateDeviceId() {
+  let id = localStorage.getItem(STORAGE_KEYS.DEVICE_ID);
+  if (!id || id.length < 8) {
+    const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
+    const scr = `${window.screen?.width || 0}x${window.screen?.height || 0}`;
+    id = `dev_${scr}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
+    localStorage.setItem(STORAGE_KEYS.DEVICE_ID, id);
+  }
+  return id;
+}
 
 const SPINNER_SVG = `<svg class="w-4 h-4 icon-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
 
 const state = {
   decks: [],
   settings: {},
+  deviceId: getOrCreateDeviceId(),
   authToken: localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) || '',
   currentUser: null,
   myOrders: [],
@@ -21,6 +34,7 @@ const state = {
   searchQuery: '',
   pendingCheckout: null,
   activePlayerDeck: null,
+  studyHeartbeatTimer: null,
   stagedFiles: [],
   adminDashboard: null
 };
@@ -191,11 +205,67 @@ async function copyTextWithButtonFeedback(text, btn, toastLabel = 'Đã sao ché
 }
 
 function authHeaders(extra = {}) {
-  const h = { ...extra };
+  const h = {
+    'x-device-id': state.deviceId,
+    ...extra
+  };
   if (state.authToken) {
     h.authorization = `Bearer ${state.authToken}`;
   }
   return h;
+}
+
+function showLockedAccountModal(message) {
+  stopStudyHeartbeat();
+  if (!document.getElementById('playerModal').classList.contains('hidden')) {
+    closePlayerModal();
+  }
+  setSession('', null);
+  state.myOrders = [];
+  renderHeaderAndPlans();
+  renderDecksGrid();
+
+  const zaloPhone = state.settings.zaloPhone || '0383034255';
+  const zaloUrl = state.settings.zaloUrl || `https://zalo.me/${zaloPhone.replace(/\D+/g, '')}`;
+  document.getElementById('lockedAlertReason').textContent =
+    message || 'Phát hiện tài khoản đăng nhập hoặc sử dụng đồng thời trên nhiều thiết bị vượt quy định.';
+  document.getElementById('btnLockedZaloSupport').href = zaloUrl;
+  document.getElementById('btnLockedZaloSupport').textContent = `Liên hệ Zalo ${zaloPhone}`;
+  showModal('lockedAlertModal', 'btnCloseLockedAlert');
+}
+
+function startStudyHeartbeat() {
+  stopStudyHeartbeat();
+  if (!state.authToken || !state.currentUser || state.currentUser.role === 'admin') return;
+
+  const beat = async () => {
+    if (!state.authToken || document.getElementById('playerModal').classList.contains('hidden')) return;
+    try {
+      const res = await fetch('/api/auth/heartbeat', {
+        method: 'POST',
+        headers: authHeaders({ 'content-type': 'application/json' }),
+        body: JSON.stringify({ activity: 'studying' })
+      });
+      if (res.status === 403) {
+        const body = await res.json().catch(() => ({}));
+        if (body.locked) {
+          showLockedAccountModal(body.error || body.lockReason);
+        }
+      }
+    } catch {
+      // Ignore transient offline hiccup
+    }
+  };
+
+  beat();
+  state.studyHeartbeatTimer = setInterval(beat, 20000);
+}
+
+function stopStudyHeartbeat() {
+  if (state.studyHeartbeatTimer) {
+    clearInterval(state.studyHeartbeatTimer);
+    state.studyHeartbeatTimer = null;
+  }
 }
 
 function setSession(token, user) {
@@ -281,6 +351,13 @@ async function refreshCurrentUser() {
   }
   try {
     const res = await fetch('/api/auth/me', { headers: authHeaders() });
+    if (res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      if (errData.locked) {
+        showLockedAccountModal(errData.error || errData.lockReason);
+        return;
+      }
+    }
     if (!res.ok) {
       setSession('', null);
       state.myOrders = [];
@@ -497,7 +574,7 @@ function renderDecksGrid() {
                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                <span>Mở toàn bộ đề</span>
              </button>
-             <a href="/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}" class="btn-ui btn-harmonious !px-3.5 text-xs">
+             <a href="/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}&amp;did=${encodeURIComponent(state.deviceId)}" class="btn-ui btn-harmonious !px-3.5 text-xs">
                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                <span>Tải .HTML</span>
              </a>
@@ -661,6 +738,22 @@ function renderAccountModalContent() {
       )
       .join('');
   }
+
+  // Render Trusted Devices on Account
+  const maxDevs = Number(state.settings.maxDevicesPerAccount ?? 2);
+  const devs = u.devices || [];
+  document.getElementById('accDeviceLimitBadge').textContent =
+    u.role === 'admin' ? 'Admin không giới hạn' : `${devs.length}/${maxDevs} thiết bị`;
+  const devWrap = document.getElementById('accDevicesList');
+  devWrap.innerHTML =
+    devs.length === 0
+      ? `<span class="text-xs text-tertiary">Thiết bị hiện tại đang được bảo vệ.</span>`
+      : devs
+          .map(
+            (dv) =>
+              `<span class="px-3 py-1.5 rounded-xl text-xs font-medium bg-subtle border border-hairline">${escapeHtml(dv.label)}${dv.deviceId === state.deviceId ? ' <strong class="text-teal-700 dark:text-teal-300">(Thiết bị này)</strong>' : ''}</span>`
+          )
+          .join('');
 }
 
 // --- PLAYER MODAL WITH LOADING SKELETON ---
@@ -678,7 +771,7 @@ function openPlayerModal(deck) {
 
   title.textContent = deck.title;
   const targetUrl = unlocked
-    ? `/api/decks/${deck.id}/full?token=${encodeURIComponent(state.authToken)}`
+    ? `/api/decks/${deck.id}/full?token=${encodeURIComponent(state.authToken)}&did=${encodeURIComponent(state.deviceId)}`
     : `/api/decks/${deck.id}/preview`;
 
   if (unlocked) {
@@ -686,7 +779,8 @@ function openPlayerModal(deck) {
     badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 badge-jade';
     btnSub.classList.add('hidden');
     btnDownload.classList.remove('hidden');
-    btnDownload.href = `/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}`;
+    btnDownload.href = `/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}&did=${encodeURIComponent(state.deviceId)}`;
+    startStudyHeartbeat();
   } else {
     badge.textContent = `Làm thử ${deck.previewLimit || 5} câu`;
     badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 badge-indigo';
@@ -708,6 +802,7 @@ function openPlayerModal(deck) {
 }
 
 function closePlayerModal() {
+  stopStudyHeartbeat();
   hideModal('playerModal');
   const iframe = document.getElementById('quizIframe');
   iframe.onload = null;
@@ -872,9 +967,12 @@ function renderAdminDashboard() {
   document.getElementById('admKpiRevenue').textContent = formatVnd(d.stats.totalRevenue || 0);
   document.getElementById('admKpiPending').textContent = d.stats.pendingOrders;
   document.getElementById('admKpiUsers').textContent = `${d.stats.subscribedUsers} / ${d.stats.totalUsers}`;
+  document.getElementById('admKpiLocked').textContent = d.stats.lockedUsersCount || 0;
   document.getElementById('admKpiDecksSplit').textContent = `${d.stats.classDecks} / ${d.stats.extraDecks}`;
   document.getElementById('admTabDeckCount').textContent = d.decks.length;
   document.getElementById('admTabOrderBadge').textContent = d.stats.pendingOrders;
+  document.getElementById('admTabLockedBadge').textContent = d.stats.lockedUsersCount || 0;
+  document.getElementById('secMaxDevicesSelect').value = String(d.settings.maxDevicesPerAccount ?? 2);
 
   const ordersWrap = document.getElementById('admOrdersList');
   ordersWrap.innerHTML =
@@ -915,6 +1013,7 @@ function renderAdminDashboard() {
   });
 
   const usersWrap = document.getElementById('admUsersList');
+  const maxDevsAllowed = Number(d.settings.maxDevicesPerAccount ?? 2);
   const studentUsers = (d.users || []).filter((u) => u.role !== 'admin');
   usersWrap.innerHTML =
     studentUsers.length === 0
@@ -934,12 +1033,25 @@ function renderAdminDashboard() {
                     .join(' ')
                 : '<span class="text-xs text-tertiary">Chưa có gói</span>';
 
+            const devChips = (u.devices || [])
+              .map((dv) => `<span class="px-2 py-0.5 rounded-md text-[11px] badge-stone font-mono-num">${escapeHtml(dv.label)}</span>`)
+              .join(' ');
+
+            const lockBadge = u.locked
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-600 text-white">ĐÃ KHÓA (${u.deviceCount}/${maxDevsAllowed} TB)</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-indigo font-mono-num">${u.deviceCount || 0}/${maxDevsAllowed} thiết bị</span>`;
+
+            const lockActionBtn = u.locked
+              ? `<button type="button" class="btn-unlock-user btn-ui btn-quiet !min-h-[38px] !px-3 text-xs text-teal-700 dark:text-teal-300 font-bold" data-uid="${u.id}">Mở khóa &amp; Reset TB</button>`
+              : `<button type="button" class="btn-lock-user btn-ui btn-danger !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}">Khóa TK</button>`;
+
             return `
-              <div class="bg-subtle p-4 rounded-2xl border border-hairline space-y-2.5">
+              <div class="bg-subtle p-4 rounded-2xl border ${u.locked ? 'border-red-500/60' : 'border-hairline'} space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div class="flex flex-wrap items-center gap-2">
                     <strong class="text-sm">${escapeHtml(u.displayName)}</strong>
-                    <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300 ml-1">@${escapeHtml(u.username)}</span>
+                    <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300">@${escapeHtml(u.username)}</span>
+                    ${lockBadge}
                   </div>
                   <select class="adm-user-grade input-ui !w-auto !min-h-[38px] !py-1.5 !px-3 text-xs" aria-label="Chọn khối lớp cho ${escapeHtml(u.username)}" data-uid="${u.id}">
                     <option value="Lớp 10" ${u.defaultGrade === 'Lớp 10' ? 'selected' : ''}>Lớp 10</option>
@@ -947,14 +1059,17 @@ function renderAdminDashboard() {
                     <option value="Lớp 12" ${u.defaultGrade === 'Lớp 12' ? 'selected' : ''}>Lớp 12</option>
                   </select>
                 </div>
+                ${u.locked && u.lockReason ? `<div class="text-xs font-semibold text-red-600 dark:text-red-400">${escapeHtml(u.lockReason)}</div>` : ''}
+                ${devChips ? `<div class="flex flex-wrap items-center gap-1.5">${devChips}</div>` : ''}
                 <div class="flex flex-wrap items-center gap-1.5">${subsHtml}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                   <button type="button" class="btn-grant-user btn-ui btn-indigo !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_15k">
-                    + Kích hoạt Gói 15k (2 tháng)
+                    + Gói 15k (2 tháng)
                   </button>
                   <button type="button" class="btn-grant-user btn-ui btn-harmonious !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_30k">
-                    + Kích hoạt Gói 30k + Ngoài
+                    + Gói 30k + Ngoài
                   </button>
+                  ${lockActionBtn}
                 </div>
               </div>`;
           })
@@ -992,6 +1107,119 @@ function renderAdminDashboard() {
       await refreshAdminDashboard();
     });
   });
+
+  usersWrap.querySelectorAll('.btn-lock-user').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const confirmed = await askConfirm({
+        title: 'Khóa tài khoản học viên?',
+        description: `Tài khoản @${b.dataset.uname} sẽ bị khóa ngay lập tức và không thể đăng nhập hoặc mở tài liệu trên mọi thiết bị.`,
+        confirmLabel: 'Khóa tài khoản'
+      });
+      if (!confirmed) return;
+      await adminFetch(`/api/admin/users/${b.dataset.uid}/lock`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Khóa bởi Quản trị viên do phát hiện chia sẻ tài khoản' })
+      });
+      showToast(`Đã khóa tài khoản @${b.dataset.uname}`);
+      await refreshAdminDashboard();
+    });
+  });
+
+  usersWrap.querySelectorAll('.btn-unlock-user').forEach((b) => {
+    b.addEventListener('click', () =>
+      withBusyButton(b, 'Đang mở khóa...', async () => {
+        await adminFetch(`/api/admin/users/${b.dataset.uid}/unlock`, {
+          method: 'POST',
+          body: JSON.stringify({ resetDevices: true })
+        });
+        showToast('Đã mở khóa tài khoản & làm mới danh sách thiết bị');
+        await refreshAdminDashboard();
+      })
+    );
+  });
+
+  // Render Tab 2: Anti-Sharing Security Panel (Locked & High-Device Accounts + Audit Logs)
+  const lockedWrap = document.getElementById('admLockedUsersList');
+  const flaggedUsers = studentUsers.filter((u) => u.locked || (u.deviceCount || 0) >= maxDevsAllowed);
+  lockedWrap.innerHTML =
+    flaggedUsers.length === 0
+      ? '<div class="bg-subtle p-4 rounded-xl border border-hairline text-xs text-tertiary">Chưa có tài khoản nào bị khóa hoặc chạm ngưỡng thiết bị.</div>'
+      : flaggedUsers
+          .map(
+            (u) => `
+          <div class="bg-subtle p-4 rounded-2xl border ${u.locked ? 'border-red-500/60' : 'border-hairline'} space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong class="text-sm">${escapeHtml(u.displayName)}</strong>
+                <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300">@${escapeHtml(u.username)}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${u.locked ? 'bg-red-600 text-white' : 'badge-sky'}">
+                ${u.locked ? 'ĐANG BỊ KHÓA' : `Chạm ngưỡng ${u.deviceCount}/${maxDevsAllowed} TB`}
+              </span>
+            </div>
+            ${u.lockReason ? `<div class="text-xs text-red-600 dark:text-red-400 font-semibold">${escapeHtml(u.lockReason)}</div>` : ''}
+            <div class="text-xs text-secondary font-mono-num">
+              Thiết bị: ${(u.devices || []).map((dv) => `${escapeHtml(dv.label)} (${escapeHtml(dv.ip)})`).join(' · ') || 'Chưa ghi nhận'}
+            </div>
+            <div class="pt-1 flex justify-end">
+              ${
+                u.locked
+                  ? `<button type="button" class="btn-sec-unlock btn-ui btn-harmonious !min-h-[36px] !px-3.5 text-xs" data-uid="${u.id}">Mở khóa &amp; Reset thiết bị</button>`
+                  : `<button type="button" class="btn-sec-lock btn-ui btn-danger !min-h-[36px] !px-3.5 text-xs" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}">Khóa ngay</button>`
+              }
+            </div>
+          </div>`
+          )
+          .join('');
+
+  lockedWrap.querySelectorAll('.btn-sec-unlock').forEach((b) => {
+    b.addEventListener('click', () =>
+      withBusyButton(b, 'Đang mở...', async () => {
+        await adminFetch(`/api/admin/users/${b.dataset.uid}/unlock`, {
+          method: 'POST',
+          body: JSON.stringify({ resetDevices: true })
+        });
+        showToast('Đã mở khóa & xóa thiết bị cũ');
+        await refreshAdminDashboard();
+      })
+    );
+  });
+
+  lockedWrap.querySelectorAll('.btn-sec-lock').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const confirmed = await askConfirm({
+        title: 'Khóa tài khoản đáng ngờ?',
+        description: `Xác nhận khóa tài khoản @${b.dataset.uname}?`,
+        confirmLabel: 'Khóa ngay'
+      });
+      if (!confirmed) return;
+      await adminFetch(`/api/admin/users/${b.dataset.uid}/lock`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Khóa từ bảng Quét Chống Dùng Chung' })
+      });
+      showToast(`Đã khóa @${b.dataset.uname}`);
+      await refreshAdminDashboard();
+    });
+  });
+
+  const logsWrap = document.getElementById('admSecurityLogsList');
+  const logs = d.securityLogs || [];
+  logsWrap.innerHTML =
+    logs.length === 0
+      ? '<div class="bg-subtle p-4 rounded-xl border border-hairline text-xs text-tertiary">Chưa phát sinh sự kiện khóa tự động nào.</div>'
+      : logs
+          .map(
+            (lg) => `
+          <div class="bg-subtle p-3.5 rounded-xl border border-hairline text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="font-mono-num">@${escapeHtml(lg.username || '')}</strong>
+              <span class="text-tertiary font-mono-num">${formatDateVi(lg.createdAt)}</span>
+            </div>
+            <div class="${lg.type === 'admin_unlock' ? 'text-teal-700 dark:text-teal-300' : 'text-red-600 dark:text-red-400'} font-semibold">${escapeHtml(lg.reason)}</div>
+            ${lg.devicesSummary?.length ? `<div class="text-tertiary font-mono-num">${escapeHtml(lg.devicesSummary.join(' · '))}</div>` : ''}
+          </div>`
+          )
+          .join('');
 
   const decksWrap = document.getElementById('admDecksList');
   decksWrap.innerHTML = d.decks
@@ -1121,9 +1349,10 @@ function bindEvents() {
     });
   });
 
-  // Confirm Dialog Buttons
+  // Confirm & Locked Alert Dialog Buttons
   document.getElementById('btnConfirmCancel').addEventListener('click', () => resolveConfirm(false));
   document.getElementById('btnConfirmAccept').addEventListener('click', () => resolveConfirm(true));
+  document.getElementById('btnCloseLockedAlert').addEventListener('click', () => hideModal('lockedAlertModal'));
 
   // Backdrop click dismissal on eligible modals
   document.querySelectorAll('.modal-layer[data-backdrop-dismiss="true"]').forEach((layer) => {
@@ -1207,11 +1436,16 @@ function bindEvents() {
     withBusyButton(document.getElementById('btnSubmitLogin'), 'Đang đăng nhập...', async () => {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: authHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ username, password })
       });
       const out = await res.json();
       if (!out.ok) {
+        if (out.locked) {
+          closeAuthModal();
+          showLockedAccountModal(out.error);
+          return;
+        }
         showInlineError(errEl, [uEl, pEl], out.error || 'Sai tên đăng nhập hoặc mật khẩu');
         return;
       }
@@ -1256,7 +1490,7 @@ function bindEvents() {
     withBusyButton(document.getElementById('btnSubmitRegister'), 'Đang tạo tài khoản...', async () => {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: authHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({
           displayName,
           username,
@@ -1443,9 +1677,39 @@ function bindEvents() {
     });
   });
 
-  // Admin Studio
+  // Admin Studio & Security Scanner Events
   document.getElementById('btnOpenAdmin').addEventListener('click', openAdminModal);
   document.getElementById('btnCloseAdmin').addEventListener('click', closeAdminModal);
+
+  document.getElementById('secMaxDevicesSelect').addEventListener('change', async (e) => {
+    const maxDevicesPerAccount = Number(e.target.value || 2);
+    const res = await adminFetch('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ maxDevicesPerAccount })
+    });
+    if (res.ok) {
+      showToast(`Đã đặt giới hạn tối đa ${maxDevicesPerAccount} thiết bị / 1 tài khoản`);
+      await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+    }
+  });
+
+  document.getElementById('btnRunSecurityScan').addEventListener('click', (e) => {
+    withBusyButton(e.currentTarget, 'Đang quét toàn hệ thống...', async () => {
+      const res = await adminFetch('/api/admin/security/scan', { method: 'POST' });
+      const out = await res.json();
+      if (out.ok) {
+        const rp = out.report;
+        const banner = document.getElementById('scanReportBanner');
+        banner.classList.remove('hidden');
+        banner.textContent =
+          rp.newlyLocked > 0
+            ? `Quét hoàn tất ${rp.scannedUsers} tài khoản: Phát hiện vi phạm & ĐÃ KHÓA MỚI ${rp.newlyLocked} tài khoản dùng chung! (Tổng đang khóa: ${rp.totalLocked})`
+            : `Quét hoàn tất ${rp.scannedUsers} tài khoản: Chưa phát hiện thêm vi phạm mới. (Tổng tài khoản đang khóa: ${rp.totalLocked})`;
+        showToast(`Đã quét xong ${rp.scannedUsers} tài khoản học viên`);
+        await refreshAdminDashboard();
+      }
+    });
+  });
 
   document.querySelectorAll('.admin-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchAdminTab(btn.dataset.tab));

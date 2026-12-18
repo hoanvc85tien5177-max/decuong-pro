@@ -7,8 +7,8 @@ Mở web tại **http://127.0.0.1:3456** (nháy đúp `Chay-Web-DeCuongPro.bat` 
 
 - **Tài khoản Admin (Chủ web):**
   - Tên đăng nhập: `admin`
-  - Mật khẩu: `admin2027` *(đổi mật khẩu tại tab số 4 trong Bảng Quản trị Admin)*
-  - Quyền hạn: Xem & tải toàn bộ đề không giới hạn, kéo-thả đăng file `.html` mới, **1 cú nhấp Duyệt đơn VietQR để kích hoạt gói 2 tháng thẳng vào tài khoản học viên**, hoặc kích hoạt/thu hồi gói thủ công trên danh sách tài khoản.
+  - Mật khẩu: `admin2027` *(đổi mật khẩu tại tab số 5 trong Bảng Quản trị Admin)*
+  - Quyền hạn: Xem & tải toàn bộ đề không giới hạn (miễn trừ giới hạn thiết bị), kéo-thả đăng file `.html` mới, **1 cú nhấp Duyệt đơn VietQR để kích hoạt gói 2 tháng thẳng vào tài khoản học viên**, và **Quét chống dùng chung / Khóa - Mở khóa tài khoản**.
 - **Tài khoản Học viên mẫu (để test góc nhìn học sinh):**
   - Tên đăng nhập: `hocsinh11`
   - Mật khẩu: `123456`
@@ -20,6 +20,13 @@ Mở web tại **http://127.0.0.1:3456** (nháy đúp `Chay-Web-DeCuongPro.bat` 
 2. **Gói Theo Lớp + Tài Liệu Ngoài — `30.000đ / 2 tháng`**
    - Bao gồm toàn bộ quyền lợi Gói Theo Lớp + **Mở khóa độc quyền kho Tài Liệu Ngoài** (chuyên đề mở rộng, nâng cao, không bán riêng lẻ).
 
-## 3. Đưa lên mạng Internet (Render / Railway / VPS)
+## 3. Hệ Thống Quét & Chống Dùng Chung Tài Khoản (Auto-Lock)
+- **Định danh thiết bị & giới hạn thiết bị tin cậy:** Mặc định mỗi tài khoản học viên chỉ được dùng tối đa **2 thiết bị cá nhân** (ví dụ 1 máy tính + 1 điện thoại; Admin có thể đổi thành `1`, `2` hoặc `3` thiết bị ngay tại Tab **2. Quét Chống Dùng Chung**).
+- **Tự động khóa tài khoản ngay lập tức khi phát hiện share acc:**
+  1. **Vượt số thiết bị cho phép:** Ngay khi thiết bị vượt ngưỡng đăng nhập, mở bài hoặc tải file, hệ thống lập tức khóa tài khoản và đăng xuất mọi phiên đang mở.
+  2. **Học cùng lúc trên 2 thiết bị:** Hệ thống gửi nhịp tim (`heartbeat`) mỗi 20 giây khi đang mở đề trả phí; nếu 2 thiết bị khác nhau cùng mở đề hoặc tải file đồng thời (trong cửa sổ 45 giây), tài khoản sẽ bị khóa tự động ngay trên màn hình kèm thông báo liên hệ Zalo Admin `0383034255`.
+- **Trạm Quét An Ninh cho Admin (Tab 2):** Cho phép bấm **Quét Toàn Bộ Tài Khoản Ngay** để rà soát toàn hệ thống (phát hiện tài khoản vượt thiết bị hoặc đổi nhiều địa chỉ IP bất thường), xem nhật ký an ninh chi tiết (thời gian, IP, trình duyệt/hệ điều hành) và **Mở khóa & Reset thiết bị** chỉ với 1 cú nhấp.
+
+## 4. Đưa lên mạng Internet (Render / Railway / VPS)
 - **Start Command:** `HOST=0.0.0.0 PORT=$PORT npm start`
 - **Biến môi trường:** `HOST=0.0.0.0`, `ADMIN_PASSWORD=<mật-khẩu-admin-riêng>`, `DATA_DIR=/var/data`

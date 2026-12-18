@@ -6,7 +6,7 @@ import { analyzeQuizHtml } from './htmlParser.js';
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
 const USERNAME_RE = /^[a-z0-9._@-]{3,32}$/;
 const TWO_MONTHS_DAYS = 60;
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days login session
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function normalizeCode(raw = '') {
   return String(raw).trim().toUpperCase();
@@ -57,6 +57,42 @@ function verifySignedPayload(token, secret) {
   }
 }
 
+export function describeUserAgent(ua = '') {
+  const s = String(ua);
+  if (!s.trim()) return 'Trình duyệt Web';
+
+  let os = 'Thiết bị';
+  if (/iPhone/i.test(s)) os = 'iPhone';
+  else if (/iPad/i.test(s)) os = 'iPad';
+  else if (/Android/i.test(s)) os = 'Android';
+  else if (/Windows/i.test(s)) os = 'Windows';
+  else if (/Macintosh|Mac OS|Mac/i.test(s)) os = 'Mac';
+  else if (/Linux/i.test(s)) os = 'Linux';
+
+  let browser = 'Browser';
+  if (/Edg\//i.test(s)) browser = 'Edge';
+  else if (/CocCoc/i.test(s)) browser = 'Cốc Cốc';
+  else if (/Chrome/i.test(s)) browser = 'Chrome';
+  else if (/Firefox/i.test(s)) browser = 'Firefox';
+  else if (/Safari/i.test(s)) browser = 'Safari';
+
+  return `${os} · ${browser}`;
+}
+
+function resolveDeviceMeta(deviceMeta = {}) {
+  const rawId = String(deviceMeta?.deviceId || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64);
+  const ip = String(deviceMeta?.ip || '127.0.0.1').trim().slice(0, 64);
+  const ua = String(deviceMeta?.userAgent || '').trim().slice(0, 240);
+  const label = describeUserAgent(ua);
+  const deviceId =
+    rawId.length >= 4
+      ? rawId
+      : ua
+        ? `fp_${crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 14)}`
+        : 'local_default_device';
+  return { deviceId, ip, label, userAgent: ua };
+}
+
 function toPublicDeck(deck) {
   const { fileName, price, originalPrice, unlockCodes, ...rest } = deck;
   return {
@@ -100,12 +136,28 @@ function sanitizeUser(user, nowMs = Date.now()) {
     }))
     .sort((a, b) => Number(Boolean(b.includesExtra)) - Number(Boolean(a.includesExtra)));
 
+  const devices = Array.isArray(user.devices)
+    ? user.devices.map((d) => ({
+        deviceId: d.deviceId,
+        label: d.label,
+        ip: d.ip,
+        firstSeenAt: d.firstSeenAt,
+        lastSeenAt: d.lastSeenAt,
+        lastStudyAt: d.lastStudyAt || null
+      }))
+    : [];
+
   return {
     id: user.id,
     username: user.username,
     displayName: user.displayName,
     role: user.role === 'admin' ? 'admin' : 'user',
     defaultGrade: user.defaultGrade || 'Lớp 11',
+    locked: Boolean(user.locked),
+    lockReason: user.lockReason || '',
+    lockedAt: user.lockedAt || null,
+    deviceCount: devices.length,
+    devices,
     activeSubscriptions,
     createdAt: user.createdAt
   };
@@ -132,6 +184,9 @@ export function createStore(dataDir) {
         planExtraPrice: 30000,
         planDurationMonths: 2,
         planDurationDays: TWO_MONTHS_DAYS,
+        maxDevicesPerAccount: 2,
+        concurrentWindowSec: 45,
+        autoLockOnShare: true,
         qrImageUrl: '/payment-qr.jpg',
         bankId: 'ZALOPAY',
         bankName: 'QR Đa Năng (50+ Ngân hàng & ZaloPay)',
@@ -151,6 +206,10 @@ export function createStore(dataDir) {
           role: 'admin',
           defaultGrade: 'Lớp 11',
           passwordHash: hashPassword(defaultAdminPass),
+          locked: false,
+          lockReason: '',
+          lockedAt: null,
+          devices: [],
           subscriptions: [],
           createdAt: new Date().toISOString()
         }
@@ -158,7 +217,7 @@ export function createStore(dataDir) {
       decks: [],
       subscriptionCodes: [],
       orders: [],
-      customRequests: []
+      securityLogs: []
     };
   }
 
@@ -182,8 +241,21 @@ export function createStore(dataDir) {
     db.settings.planExtraPrice = Number(db.settings.planExtraPrice ?? 30000);
     db.settings.planDurationMonths = Number(db.settings.planDurationMonths ?? 2);
     db.settings.planDurationDays = Number(db.settings.planDurationDays ?? TWO_MONTHS_DAYS);
+    db.settings.maxDevicesPerAccount = Math.max(1, Number(db.settings.maxDevicesPerAccount ?? 2));
+    db.settings.concurrentWindowSec = Math.max(10, Number(db.settings.concurrentWindowSec ?? 45));
+    db.settings.autoLockOnShare = db.settings.autoLockOnShare !== false;
 
-    db.users = Array.isArray(db.users) ? db.users : [];
+    db.users = Array.isArray(db.users)
+      ? db.users.map((u) => ({
+          ...u,
+          locked: Boolean(u.locked),
+          lockReason: u.lockReason || '',
+          lockedAt: u.lockedAt || null,
+          devices: Array.isArray(u.devices) ? u.devices : [],
+          subscriptions: Array.isArray(u.subscriptions) ? u.subscriptions : []
+        }))
+      : [];
+
     if (!db.users.some((u) => u.role === 'admin')) {
       db.users.unshift({
         id: makeId('usr'),
@@ -192,6 +264,10 @@ export function createStore(dataDir) {
         role: 'admin',
         defaultGrade: 'Lớp 11',
         passwordHash: hashPassword(db.settings.adminPassword || 'admin2027'),
+        locked: false,
+        lockReason: '',
+        lockedAt: null,
+        devices: [],
         subscriptions: [],
         createdAt: new Date().toISOString()
       });
@@ -208,7 +284,7 @@ export function createStore(dataDir) {
       : [];
     db.subscriptionCodes = Array.isArray(db.subscriptionCodes) ? db.subscriptionCodes : [];
     db.orders = Array.isArray(db.orders) ? db.orders : [];
-    db.customRequests = Array.isArray(db.customRequests) ? db.customRequests : [];
+    db.securityLogs = Array.isArray(db.securityLogs) ? db.securityLogs : [];
     return db;
   }
 
@@ -233,6 +309,115 @@ export function createStore(dataDir) {
       await fs.copyFile(tmp, dbPath);
       await fs.unlink(tmp).catch(() => {});
     }
+  }
+
+  function appendSecurityLog(db, entry) {
+    db.securityLogs = Array.isArray(db.securityLogs) ? db.securityLogs : [];
+    db.securityLogs.unshift({
+      id: makeId('sec'),
+      createdAt: new Date().toISOString(),
+      ...entry
+    });
+    if (db.securityLogs.length > 200) {
+      db.securityLogs.length = 200;
+    }
+  }
+
+  function lockUserRecord(db, user, type, reason, nowMs = Date.now()) {
+    user.locked = true;
+    user.lockReason = reason;
+    user.lockedAt = new Date(nowMs).toISOString();
+    appendSecurityLog(db, {
+      type,
+      userId: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      reason,
+      deviceCount: (user.devices || []).length,
+      devicesSummary: (user.devices || []).map((d) => `${d.label} (${d.ip})`)
+    });
+  }
+
+  /**
+   * Multi-layer Anti-Sharing Guard:
+   *  - Admin accounts are exempt.
+   *  - Already-locked accounts are immediately rejected.
+   *  - Exceeding maxDevicesPerAccount auto-locks the account.
+   *  - Two distinct devices studying simultaneously within concurrentWindowSec auto-locks the account.
+   */
+  function trackDeviceAndEnforceAntiSharing(db, user, rawDeviceMeta = {}, { isStudying = false, nowMs = Date.now() } = {}) {
+    if (user.role === 'admin') {
+      return { allowed: true, changed: false };
+    }
+    if (user.locked) {
+      return { allowed: false, locked: true, reason: user.lockReason, changed: false };
+    }
+
+    const dev = resolveDeviceMeta(rawDeviceMeta);
+    const nowIso = new Date(nowMs).toISOString();
+    user.devices = Array.isArray(user.devices) ? user.devices : [];
+
+    let existing = user.devices.find((d) => d.deviceId === dev.deviceId);
+    let changed = false;
+    const maxDevices = Math.max(1, Number(db.settings.maxDevicesPerAccount ?? 2));
+    const autoLock = db.settings.autoLockOnShare !== false;
+
+    if (!existing) {
+      if (user.devices.length >= maxDevices && autoLock) {
+        // Record offending 3rd device in list for audit trail, then lock immediately
+        user.devices.push({
+          deviceId: dev.deviceId,
+          label: `${dev.label} [Thiết bị vượt ngưỡng]`,
+          ip: dev.ip,
+          firstSeenAt: nowIso,
+          lastSeenAt: nowIso,
+          lastStudyAt: isStudying ? nowIso : null
+        });
+        const reason = `Phát hiện chia sẻ tài khoản trên ${user.devices.length} thiết bị khác nhau (vượt giới hạn tối đa ${maxDevices} thiết bị)`;
+        lockUserRecord(db, user, 'auto_lock_device_limit', reason, nowMs);
+        return { allowed: false, locked: true, reason, changed: true };
+      }
+
+      existing = {
+        deviceId: dev.deviceId,
+        label: dev.label,
+        ip: dev.ip,
+        firstSeenAt: nowIso,
+        lastSeenAt: nowIso,
+        lastStudyAt: isStudying ? nowIso : null
+      };
+      user.devices.push(existing);
+      changed = true;
+    } else {
+      existing.lastSeenAt = nowIso;
+      if (dev.ip && dev.ip !== '127.0.0.1') existing.ip = dev.ip;
+      if (dev.userAgent) existing.label = dev.label;
+      if (isStudying) existing.lastStudyAt = nowIso;
+      changed = true;
+    }
+
+    // Concurrent multi-device active study detection
+    if (isStudying && autoLock) {
+      const windowMs = Math.max(10, Number(db.settings.concurrentWindowSec ?? 45)) * 1000;
+      const otherActive = user.devices.find((d) => {
+        if (d.deviceId === dev.deviceId || !d.lastStudyAt) return false;
+        const delta = Math.abs(nowMs - Date.parse(d.lastStudyAt));
+        return delta <= windowMs;
+      });
+
+      if (otherActive) {
+        const reason = `Phát hiện 2 thiết bị (${otherActive.label} và ${existing.label}) mở học cùng một thời điểm — Khóa chống dùng chung`;
+        lockUserRecord(db, user, 'auto_lock_concurrent', reason, nowMs);
+        return { allowed: false, locked: true, reason, changed: true };
+      }
+    }
+
+    return { allowed: true, changed };
+  }
+
+  function formatLockedError(user, settings) {
+    const zalo = settings?.zaloPhone || '0383034255';
+    return `Tài khoản @${user.username} đã bị KHÓA tự động: ${user.lockReason || 'Phát hiện dùng chung tài khoản'}. Liên hệ Zalo Admin ${zalo} để được kiểm tra.`;
   }
 
   function evaluateDeckAccess(deck, subLike) {
@@ -286,8 +471,8 @@ export function createStore(dataDir) {
       await readDb();
     },
 
-    // --- USER & ADMIN AUTHENTICATION ---
-    async registerUser(input = {}) {
+    // --- USER & ADMIN AUTHENTICATION WITH DEVICE GUARD ---
+    async registerUser(input = {}, deviceMeta = {}) {
       return withLock(async () => {
         const username = normalizeUsername(input.username);
         if (!USERNAME_RE.test(username)) {
@@ -307,6 +492,8 @@ export function createStore(dataDir) {
           throw new Error('Tên đăng nhập này đã được sử dụng, vui lòng chọn tên khác');
         }
 
+        const nowIso = new Date().toISOString();
+        const dev = resolveDeviceMeta(deviceMeta);
         const newUser = {
           id: makeId('usr'),
           username,
@@ -314,8 +501,21 @@ export function createStore(dataDir) {
           role: 'user',
           defaultGrade,
           passwordHash: hashPassword(password),
+          locked: false,
+          lockReason: '',
+          lockedAt: null,
+          devices: [
+            {
+              deviceId: dev.deviceId,
+              label: dev.label,
+              ip: dev.ip,
+              firstSeenAt: nowIso,
+              lastSeenAt: nowIso,
+              lastStudyAt: null
+            }
+          ],
           subscriptions: [],
-          createdAt: new Date().toISOString()
+          createdAt: nowIso
         };
 
         db.users.push(newUser);
@@ -329,27 +529,80 @@ export function createStore(dataDir) {
       });
     },
 
-    async loginUser(rawUsername, rawPassword) {
-      const username = normalizeUsername(rawUsername);
-      const password = String(rawPassword || '');
-      if (!username || !password) {
-        return { ok: false, error: 'Vui lòng nhập tên đăng nhập và mật khẩu' };
-      }
+    async loginUser(rawUsername, rawPassword, deviceMeta = {}) {
+      return withLock(async () => {
+        const username = normalizeUsername(rawUsername);
+        const password = String(rawPassword || '');
+        if (!username || !password) {
+          return { ok: false, error: 'Vui lòng nhập tên đăng nhập và mật khẩu' };
+        }
 
-      const db = await readDb();
-      const user = db.users.find((u) => u.username === username);
-      if (!user || !verifyPassword(password, user.passwordHash)) {
-        return { ok: false, error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác' };
-      }
+        const db = await readDb();
+        const user = db.users.find((u) => u.username === username);
+        if (!user || !verifyPassword(password, user.passwordHash)) {
+          return { ok: false, error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác' };
+        }
 
-      return {
-        ok: true,
-        authToken: issueUserSessionToken(user, db.settings.hmacSecret),
-        user: sanitizeUser(user)
-      };
+        if (user.locked && user.role !== 'admin') {
+          return {
+            ok: false,
+            locked: true,
+            lockReason: user.lockReason,
+            error: formatLockedError(user, db.settings)
+          };
+        }
+
+        const guard = trackDeviceAndEnforceAntiSharing(db, user, deviceMeta, { isStudying: false });
+        if (guard.changed) {
+          await writeDb(db);
+        }
+        if (!guard.allowed) {
+          return {
+            ok: false,
+            locked: true,
+            lockReason: user.lockReason,
+            error: formatLockedError(user, db.settings)
+          };
+        }
+
+        return {
+          ok: true,
+          authToken: issueUserSessionToken(user, db.settings.hmacSecret),
+          user: sanitizeUser(user)
+        };
+      });
     },
 
-    async getUserByToken(authToken, { nowMs = Date.now() } = {}) {
+    async recordStudyHeartbeat(authToken, deviceMeta = {}, { isStudying = true, nowMs = Date.now() } = {}) {
+      if (!authToken) return { ok: false, status: 401, error: 'Chưa đăng nhập' };
+      return withLock(async () => {
+        const db = await readDb();
+        const payload = verifySignedPayload(authToken, db.settings.hmacSecret);
+        if (!payload || payload.kind !== 'user_session' || !payload.exp || nowMs >= payload.exp) {
+          return { ok: false, status: 401, error: 'Phiên đăng nhập hết hạn' };
+        }
+        const user = db.users.find((u) => u.id === payload.userId);
+        if (!user) return { ok: false, status: 401, error: 'Tài khoản không tồn tại' };
+
+        const guard = trackDeviceAndEnforceAntiSharing(db, user, deviceMeta, { isStudying, nowMs });
+        if (guard.changed) {
+          await writeDb(db);
+        }
+        if (!guard.allowed) {
+          return {
+            ok: false,
+            status: 403,
+            locked: true,
+            lockReason: user.lockReason,
+            error: formatLockedError(user, db.settings)
+          };
+        }
+
+        return { ok: true, user: sanitizeUser(user, nowMs) };
+      });
+    },
+
+    async getUserByToken(authToken, { nowMs = Date.now(), includeLocked = false } = {}) {
       if (!authToken) return null;
       const db = await readDb();
       const payload = verifySignedPayload(authToken, db.settings.hmacSecret);
@@ -358,6 +611,7 @@ export function createStore(dataDir) {
 
       const user = db.users.find((u) => u.id === payload.userId);
       if (!user) return null;
+      if (user.locked && user.role !== 'admin' && !includeLocked) return null;
       return sanitizeUser(user, nowMs);
     },
 
@@ -398,6 +652,118 @@ export function createStore(dataDir) {
         if (user.subscriptions.length === before) return false;
         await writeDb(db);
         return true;
+      });
+    },
+
+    // --- ADMIN ANTI-SHARING SCANNER & LOCK/UNLOCK CONTROLS ---
+    async lockUserAccount(userId, { reason = 'Khóa bởi Quản trị viên do vi phạm quy định dùng chung tài khoản' } = {}) {
+      if (!SAFE_ID_RE.test(String(userId))) return null;
+      return withLock(async () => {
+        const db = await readDb();
+        const user = db.users.find((u) => u.id === userId && u.role !== 'admin');
+        if (!user) return null;
+        lockUserRecord(db, user, 'manual_lock', String(reason).trim() || 'Khóa bởi Quản trị viên');
+        await writeDb(db);
+        return sanitizeUser(user);
+      });
+    },
+
+    async unlockUserAccount(userId, { resetDevices = true } = {}) {
+      if (!SAFE_ID_RE.test(String(userId))) return null;
+      return withLock(async () => {
+        const db = await readDb();
+        const user = db.users.find((u) => u.id === userId);
+        if (!user) return null;
+        user.locked = false;
+        user.lockReason = '';
+        user.lockedAt = null;
+        if (resetDevices) {
+          user.devices = [];
+        }
+        appendSecurityLog(db, {
+          type: 'admin_unlock',
+          userId: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          reason: resetDevices ? 'Admin mở khóa tài khoản & làm mới danh sách thiết bị' : 'Admin mở khóa tài khoản',
+          deviceCount: user.devices.length,
+          devicesSummary: []
+        });
+        await writeDb(db);
+        return sanitizeUser(user);
+      });
+    },
+
+    async runSecurityScan({ nowMs = Date.now() } = {}) {
+      return withLock(async () => {
+        const db = await readDb();
+        const maxDevices = Math.max(1, Number(db.settings.maxDevicesPerAccount ?? 2));
+        const windowMs = Math.max(10, Number(db.settings.concurrentWindowSec ?? 45)) * 1000;
+        const students = db.users.filter((u) => u.role !== 'admin');
+
+        let newlyLocked = 0;
+        const newlyLockedAccounts = [];
+
+        for (const u of students) {
+          if (u.locked) continue;
+          const devs = Array.isArray(u.devices) ? u.devices : [];
+
+          // Check 1: Device count exceeds policy
+          if (devs.length > maxDevices) {
+            const reason = `Quét an ninh: Tài khoản đăng nhập trên ${devs.length} thiết bị (vượt giới hạn ${maxDevices} thiết bị)`;
+            lockUserRecord(db, u, 'scan_lock', reason, nowMs);
+            newlyLocked++;
+            newlyLockedAccounts.push(sanitizeUser(u, nowMs));
+            continue;
+          }
+
+          // Check 2: Overlapping simultaneous study timestamps across distinct devices
+          let concurrentPair = null;
+          for (let i = 0; i < devs.length; i++) {
+            for (let j = i + 1; j < devs.length; j++) {
+              const t1 = Date.parse(devs[i].lastStudyAt || '');
+              const t2 = Date.parse(devs[j].lastStudyAt || '');
+              if (t1 && t2 && Math.abs(t1 - t2) <= windowMs) {
+                concurrentPair = [devs[i], devs[j]];
+                break;
+              }
+            }
+            if (concurrentPair) break;
+          }
+
+          if (concurrentPair) {
+            const reason = `Quét an ninh: 2 thiết bị (${concurrentPair[0].label} và ${concurrentPair[1].label}) hoạt động học cùng lúc`;
+            lockUserRecord(db, u, 'scan_lock', reason, nowMs);
+            newlyLocked++;
+            newlyLockedAccounts.push(sanitizeUser(u, nowMs));
+            continue;
+          }
+
+          // Check 3: Distinct non-local IP sprawl (>= 3 distinct public IPs)
+          const publicIps = new Set(
+            devs.map((d) => d.ip).filter((ip) => ip && ip !== '127.0.0.1' && ip !== '::1' && ip !== 'local')
+          );
+          if (publicIps.size >= Math.max(3, maxDevices + 1)) {
+            const reason = `Quét an ninh: Truy cập từ ${publicIps.size} địa chỉ mạng IP khác nhau — Nghi vấn phát tán tài khoản`;
+            lockUserRecord(db, u, 'scan_lock', reason, nowMs);
+            newlyLocked++;
+            newlyLockedAccounts.push(sanitizeUser(u, nowMs));
+          }
+        }
+
+        if (newlyLocked > 0) {
+          await writeDb(db);
+        }
+
+        const lockedUsers = students.filter((u) => u.locked).map((u) => sanitizeUser(u, nowMs));
+        return {
+          scannedUsers: students.length,
+          newlyLocked,
+          totalLocked: lockedUsers.length,
+          newlyLockedAccounts,
+          lockedUsers,
+          securityLogs: (db.securityLogs || []).slice(0, 40)
+        };
       });
     },
 
@@ -598,11 +964,13 @@ export function createStore(dataDir) {
         }
         entry.usedDevices = (entry.usedDevices || 0) + 1;
 
-        // If user is logged in, bind permanently to their User Account!
         let updatedUser = null;
         if (userId) {
           const user = db.users.find((u) => u.id === userId);
           if (user) {
+            if (user.locked && user.role !== 'admin') {
+              return { valid: false, reason: formatLockedError(user, db.settings) };
+            }
             const plan = getPlanInfo(entry.planId, db.settings);
             plan.durationDays = entry.durationDays;
             attachPlanToUserRecord(user, plan, entry.grade, {
@@ -649,7 +1017,7 @@ export function createStore(dataDir) {
       });
     },
 
-    async canAccessDeck(deckOrId, token, { nowMs = Date.now() } = {}) {
+    async canAccessDeck(deckOrId, token, { nowMs = Date.now(), deviceMeta = null, trackStudy = false } = {}) {
       if (!token) return false;
       const db = await readDb();
       const deck =
@@ -661,11 +1029,22 @@ export function createStore(dataDir) {
       const payload = verifySignedPayload(token, db.settings.hmacSecret);
       if (!payload || !payload.exp || nowMs >= payload.exp) return false;
 
-      // Primary path: Authenticated User / Admin Account session token
       if (payload.kind === 'user_session') {
         const user = db.users.find((u) => u.id === payload.userId);
         if (!user) return false;
         if (user.role === 'admin') return true;
+        if (user.locked) return false;
+
+        if (deviceMeta) {
+          const guard = trackDeviceAndEnforceAntiSharing(db, user, deviceMeta, {
+            isStudying: trackStudy,
+            nowMs
+          });
+          if (guard.changed) {
+            await withLock(async () => writeDb(db));
+          }
+          if (!guard.allowed) return false;
+        }
 
         const subs = Array.isArray(user.subscriptions) ? user.subscriptions : [];
         return subs.some((s) => {
@@ -675,14 +1054,13 @@ export function createStore(dataDir) {
         });
       }
 
-      // Secondary path: Direct subscription pass token
       if (payload.subCode && !db.subscriptionCodes.some((c) => c.code === payload.subCode)) {
         return false;
       }
       return evaluateDeckAccess(deck, payload);
     },
 
-    // --- ORDERS (BUY PLAN -> ACTIVATE ACCOUNT DIRECTLY) ---
+    // --- ORDERS ---
     async createOrder(input) {
       return withLock(async () => {
         const db = await readDb();
@@ -692,6 +1070,9 @@ export function createStore(dataDir) {
         let linkedUser = null;
         if (input?.userId) {
           linkedUser = db.users.find((u) => u.id === input.userId) || null;
+          if (linkedUser?.locked) {
+            throw new Error(formatLockedError(linkedUser, db.settings));
+          }
         }
 
         const buyerName = String(input?.buyerName || linkedUser?.displayName || linkedUser?.username || '').trim();
@@ -745,7 +1126,6 @@ export function createStore(dataDir) {
         const plan = getPlanInfo(order.planId, db.settings);
         let accountActivated = false;
 
-        // Direct Account Activation!
         if (order.userId) {
           const user = db.users.find((u) => u.id === order.userId);
           if (user) {
@@ -757,7 +1137,6 @@ export function createStore(dataDir) {
           }
         }
 
-        // Also issue a backup code in case needed
         const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
         const generatedCode = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         if (!accountActivated) {
@@ -803,7 +1182,9 @@ export function createStore(dataDir) {
       const totalViews = db.decks.reduce((sum, d) => sum + (d.views || 0), 0);
       const totalDownloads = db.decks.reduce((sum, d) => sum + (d.downloads || 0), 0);
       const sanitizedUsers = db.users.map((u) => sanitizeUser(u, nowMs));
-      const subscribedUsers = sanitizedUsers.filter((u) => u.role !== 'admin' && u.activeSubscriptions.length > 0).length;
+      const studentUsers = sanitizedUsers.filter((u) => u.role !== 'admin');
+      const subscribedUsers = studentUsers.filter((u) => u.activeSubscriptions.length > 0).length;
+      const lockedUsersCount = studentUsers.filter((u) => u.locked).length;
       const { hmacSecret, adminPassword, ...safeSettings } = db.settings;
 
       return {
@@ -811,8 +1192,9 @@ export function createStore(dataDir) {
           totalDecks: db.decks.length,
           classDecks: db.decks.filter((d) => d.category !== 'extra').length,
           extraDecks: db.decks.filter((d) => d.category === 'extra').length,
-          totalUsers: sanitizedUsers.filter((u) => u.role !== 'admin').length,
+          totalUsers: studentUsers.length,
           subscribedUsers,
+          lockedUsersCount,
           totalRevenue,
           approvedOrders: approvedOrdersList.length,
           pendingOrders,
@@ -823,7 +1205,8 @@ export function createStore(dataDir) {
         users: sanitizedUsers,
         decks: db.decks.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         subscriptionCodes: db.subscriptionCodes,
-        orders: db.orders
+        orders: db.orders,
+        securityLogs: (db.securityLogs || []).slice(0, 40)
       };
     },
 
@@ -837,6 +1220,9 @@ export function createStore(dataDir) {
           'planExtraPrice',
           'planDurationMonths',
           'planDurationDays',
+          'maxDevicesPerAccount',
+          'concurrentWindowSec',
+          'autoLockOnShare',
           'qrImageUrl',
           'bankId',
           'bankName',
@@ -849,8 +1235,10 @@ export function createStore(dataDir) {
         ];
         for (const key of allowed) {
           if (patch[key] !== undefined) {
-            if (['planClassPrice', 'planExtraPrice', 'planDurationMonths', 'planDurationDays'].includes(key)) {
+            if (['planClassPrice', 'planExtraPrice', 'planDurationMonths', 'planDurationDays', 'maxDevicesPerAccount', 'concurrentWindowSec'].includes(key)) {
               db.settings[key] = Math.max(1, Math.round(Number(patch[key])));
+            } else if (key === 'autoLockOnShare') {
+              db.settings[key] = Boolean(patch[key]);
             } else if (key === 'adminPassword') {
               const trimmed = String(patch[key]).trim();
               if (trimmed.length >= 4) {

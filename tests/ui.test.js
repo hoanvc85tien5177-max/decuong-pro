@@ -28,6 +28,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /id="authModal"/);
     assert.match(html, /id="accountModal"/);
     assert.match(html, /id="confirmModal"/, 'Must include custom accessible confirmation dialog');
+    assert.match(html, /id="lockedAlertModal"/, 'Must include locked account alert modal');
+    assert.match(html, /id="btnRunSecurityScan"/, 'Must include Admin anti-sharing scanner button');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /15\.000đ/);

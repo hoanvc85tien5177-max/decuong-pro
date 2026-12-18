@@ -451,6 +451,18 @@
         <div id="accActiveSubsList" class="space-y-2"></div>
       </div>
 
+      <!-- Trusted Devices & Anti-Sharing Policy Notice -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-bold text-sm">Thiết bị đang gắn với tài khoản</h4>
+          <span id="accDeviceLimitBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-indigo font-mono-num">0/2 thiết bị</span>
+        </div>
+        <div id="accDevicesList" class="flex flex-wrap gap-2"></div>
+        <p class="text-xs text-tertiary leading-relaxed">
+          Lưu ý bảo vệ bản quyền: Hệ thống tự động quét và <strong>khóa tài khoản vĩnh viễn</strong> nếu phát hiện gửi tài khoản cho người khác dùng chung vượt số thiết bị hoặc mở làm bài cùng một thời điểm.
+        </p>
+      </div>
+
       <!-- My Recent Plan Orders -->
       <div class="space-y-2.5">
         <h4 class="font-bold text-sm">Đơn đăng ký gói của bạn</h4>
@@ -640,20 +652,23 @@
         <button type="button" class="admin-tab segmented-btn" data-tab="orders" aria-pressed="true">
           1. Duyệt Đơn &amp; Tài Khoản (<span id="admTabOrderBadge" class="font-mono-num">0</span>)
         </button>
+        <button type="button" class="admin-tab segmented-btn" data-tab="security" aria-pressed="false">
+          2. Quét Chống Dùng Chung (<span id="admTabLockedBadge" class="font-mono-num">0</span> khóa)
+        </button>
         <button type="button" class="admin-tab segmented-btn" data-tab="upload" aria-pressed="false">
-          2. Đăng File .HTML Mới
+          3. Đăng File .HTML Mới
         </button>
         <button type="button" class="admin-tab segmented-btn" data-tab="decks" aria-pressed="false">
-          3. Kho Tài Liệu (<span id="admTabDeckCount" class="font-mono-num">0</span>)
+          4. Kho Tài Liệu (<span id="admTabDeckCount" class="font-mono-num">0</span>)
         </button>
         <button type="button" class="admin-tab segmented-btn" data-tab="settings" aria-pressed="false">
-          4. Cài Đặt QR &amp; Admin
+          5. Cài Đặt QR &amp; Admin
         </button>
       </div>
 
       <div class="flex-1 overflow-y-auto p-6 space-y-6">
         <!-- KPI Row -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
           <div class="bg-subtle p-4 rounded-2xl border border-hairline">
             <div class="text-xs text-secondary font-medium">Doanh thu gói đã duyệt</div>
             <div id="admKpiRevenue" class="text-xl font-bold text-teal-700 dark:text-teal-300 font-mono-num mt-1">0đ</div>
@@ -667,8 +682,52 @@
             <div id="admKpiUsers" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
           </div>
           <div class="bg-subtle p-4 rounded-2xl border border-hairline">
-            <div class="text-xs text-secondary font-medium">File theo lớp / Tài liệu ngoài</div>
+            <div class="text-xs text-secondary font-medium">TK bị khóa dùng chung</div>
+            <div id="admKpiLocked" class="text-xl font-bold text-red-600 dark:text-red-400 font-mono-num mt-1">0</div>
+          </div>
+          <div class="bg-subtle p-4 rounded-2xl border border-hairline col-span-2 lg:col-span-1">
+            <div class="text-xs text-secondary font-medium">Theo lớp / Tài liệu ngoài</div>
             <div id="admKpiDecksSplit" class="text-xl font-bold font-mono-num mt-1">0 / 0</div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ANTI-SHARING SECURITY SCANNER -->
+        <div id="admPanel_security" class="admin-panel hidden space-y-5">
+          <div class="p-5 rounded-2xl border border-hairline bg-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-indigo">Bảo vệ chống xài chùa</span>
+                <h4 class="font-bold text-base">Hệ thống Quét &amp; Tự Động Khóa Tài Khoản Dùng Chung</h4>
+              </div>
+              <p class="text-xs text-secondary leading-relaxed">
+                Tự động khóa ngay lập tức khi 1 tài khoản đăng nhập vượt quá số thiết bị cho phép hoặc có 2 thiết bị mở làm bài trùng thời điểm. Bạn cũng có thể bấm nút Quét bên cạnh để rà soát toàn bộ tài khoản bất cứ lúc nào.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <label for="secMaxDevicesSelect" class="text-xs font-semibold text-secondary">Giới hạn:</label>
+              <select id="secMaxDevicesSelect" class="input-ui !w-auto !min-h-[42px] !py-1.5 !px-3 text-xs font-semibold">
+                <option value="1">Tối đa 1 thiết bị / TK (Siêu chặt)</option>
+                <option value="2" selected>Tối đa 2 thiết bị (1 ĐT + 1 Máy tính)</option>
+                <option value="3">Tối đa 3 thiết bị / TK</option>
+              </select>
+              <button type="button" id="btnRunSecurityScan" class="btn-ui btn-harmonious text-xs">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Quét Toàn Bộ Tài Khoản Ngay</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="scanReportBanner" class="hidden p-4 rounded-xl badge-jade text-xs sm:text-sm font-semibold"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-6 space-y-3">
+              <h4 class="font-bold text-sm">Tài khoản đang bị khóa &amp; Thiết bị đáng ngờ</h4>
+              <div id="admLockedUsersList" class="space-y-2.5"></div>
+            </div>
+            <div class="lg:col-span-6 space-y-3">
+              <h4 class="font-bold text-sm">Nhật ký quét &amp; Lịch sử khóa tự động</h4>
+              <div id="admSecurityLogsList" class="space-y-2"></div>
+            </div>
           </div>
         </div>
 
@@ -844,6 +903,31 @@
       <div class="flex items-center justify-end gap-2.5 pt-2">
         <button type="button" id="btnConfirmCancel" class="btn-ui btn-quiet !px-4 text-xs">Hủy bỏ</button>
         <button type="button" id="btnConfirmAccept" class="btn-ui btn-danger !px-4 text-xs">Xác nhận xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: ACCOUNT LOCKED ALERT DIALOG -->
+  <div id="lockedAlertModal" class="modal-layer hidden !z-[78]" data-backdrop-dismiss="true" role="alertdialog" aria-modal="true" aria-labelledby="lockedAlertTitle" aria-describedby="lockedAlertReason">
+    <div class="modal-panel card-editorial w-full max-w-md p-6 sm:p-7 space-y-4 border-2 border-red-500/50">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-red-600 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Cảnh báo bảo mật tài khoản</span>
+          <h3 id="lockedAlertTitle" class="text-lg font-bold leading-snug">Tài khoản đã bị khóa tự động</h3>
+        </div>
+      </div>
+      <p id="lockedAlertReason" class="text-xs sm:text-sm text-secondary leading-relaxed bg-subtle p-3.5 rounded-xl border border-hairline"></p>
+      <p class="text-xs text-tertiary leading-relaxed">
+        Mỗi tài khoản chỉ dành cho một cá nhân học tập. Nếu bạn vừa đổi điện thoại/máy tính mới và bị khóa nhầm, vui lòng nhắn Zalo Admin để được xác minh và mở khóa lại.
+      </p>
+      <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+        <button type="button" id="btnCloseLockedAlert" class="btn-ui btn-quiet !px-4 text-xs">Đã hiểu</button>
+        <a id="btnLockedZaloSupport" href="https://zalo.me/0383034255" target="_blank" rel="noopener noreferrer" class="btn-ui btn-indigo !px-4 text-xs">
+          Liên hệ Zalo 0383034255
+        </a>
       </div>
     </div>
   </div>
