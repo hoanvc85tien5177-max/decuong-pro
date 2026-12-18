@@ -247,6 +247,62 @@ function injectBannerIntoBody(html, bannerHtml) {
 }
 
 /**
+ * Injects non-destructive rendering & paint optimizations into any interactive quiz HTML:
+ *  1. Converts render-blocking CSS `@import url('https://fonts.googleapis.com/...')` into non-blocking async stylesheet links.
+ *  2. Enables CSS `content-visibility: auto` viewport virtualization on `.question-card` elements so 60-150 question decks skip off-screen layout/paint.
+ *  3. Suppresses initial `transition-all` storms during bulk DOM hydration, re-enabling transitions after first paint.
+ *  4. Posts `DECUONG_PLAYER_READY` on DOMContentLoaded so the parent player hides its spinner immediately without waiting for slow external fonts, and blocks Ctrl+S / Cmd+S raw HTML saving.
+ */
+export function optimizeDeckHtmlForPlayer(htmlContent) {
+  if (typeof htmlContent !== 'string' || !htmlContent) return '';
+  if (htmlContent.includes('id="decuong-perf-boost"')) {
+    return htmlContent;
+  }
+
+  let html = htmlContent;
+  const asyncFontLinks = [];
+
+  // Replace render-blocking @import Google Fonts inside <style> blocks
+  html = html.replace(
+    /@import\s+url\(\s*['"]?(https:\/\/fonts\.googleapis\.com\/[^'")\s]+)['"]?\s*\)\s*;?/gi,
+    (_, fontUrl) => {
+      const safeUrl = escapeHtml(fontUrl);
+      asyncFontLinks.push(
+        `<link rel="stylesheet" href="${safeUrl}" media="print" onload="this.media='all'">`
+      );
+      return '';
+    }
+  );
+
+  const preconnectHtml =
+    asyncFontLinks.length > 0 && !/rel=["']preconnect["'][^>]*fonts\.gstatic\.com/i.test(html)
+      ? `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${asyncFontLinks.join('')}`
+      : asyncFontLinks.join('');
+
+  const perfStyleHtml = `<style id="decuong-perf-boost">
+.question-card{content-visibility:auto;contain-intrinsic-size:auto 240px;contain:layout style;}
+body:not(.dc-hydrated) *,body:not(.dc-hydrated) *::before,body:not(.dc-hydrated) *::after{transition:none !important;animation-duration:0.01ms !important;}
+</style>`;
+
+  const headInject = `${preconnectHtml}${perfStyleHtml}`;
+  if (/<\/head>/i.test(html)) {
+    html = html.replace(/<\/head>/i, `${headInject}</head>`);
+  } else {
+    html = headInject + html;
+  }
+
+  const bridgeScript = `<script id="decuong-player-bridge">(function(){function r(){if(document.body)document.body.classList.add("dc-hydrated");try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:"DECUONG_PLAYER_READY"},"*");}}catch(_){}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){requestAnimationFrame(r);},{once:true});}else{requestAnimationFrame(r);}window.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key&&e.key.toLowerCase()==="s"){e.preventDefault();e.stopPropagation();}},true);})();</script>`;
+
+  if (/<\/body>/i.test(html)) {
+    html = html.replace(/<\/body>/i, `${bridgeScript}</body>`);
+  } else {
+    html += bridgeScript;
+  }
+
+  return html;
+}
+
+/**
  * Slices a paid HTML quiz on the server so locked questions never leave the backend.
  */
 export function buildPreviewHtml(htmlContent, options = {}) {
@@ -290,9 +346,11 @@ export function buildPreviewHtml(htmlContent, options = {}) {
       JSON.stringify(cloned) +
       htmlContent.slice(extracted.endIndex);
 
-    return injectBannerIntoBody(
-      replaced,
-      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
+    return optimizeDeckHtmlForPlayer(
+      injectBannerIntoBody(
+        replaced,
+        buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
+      )
     );
   }
 
@@ -324,9 +382,11 @@ export function buildPreviewHtml(htmlContent, options = {}) {
       JSON.stringify(cloned) +
       htmlContent.slice(extracted.endIndex);
 
-    return injectBannerIntoBody(
-      replaced,
-      buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
+    return optimizeDeckHtmlForPlayer(
+      injectBannerIntoBody(
+        replaced,
+        buildTrialBannerHtml({ shownCount, totalCount: meta.totalQuestions, planHint })
+      )
     );
   }
 
@@ -367,7 +427,7 @@ export function buildPreviewHtml(htmlContent, options = {}) {
     )
     .join('\n');
 
-  return `<!DOCTYPE html>
+  return optimizeDeckHtmlForPlayer(`<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -378,9 +438,9 @@ export function buildPreviewHtml(htmlContent, options = {}) {
   ${banner}
   <main style="max-width:820px;margin:24px auto;padding:0 16px;">
     <h1 style="font-size:20px;margin-bottom:8px;">${escapeHtml(meta.title)}</h1>
-    <p style="font-size:13px;color:#475569;margin-bottom:20px;">Bản xem trước trích xuất an toàn ${samples.length} phần đầu tiên. Mở khóa để tương tác toàn bộ giao diện chấm điểm và tải file HTML gốc.</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:20px;">Bản xem trước trích xuất an toàn ${samples.length} phần đầu tiên. Mở khóa gói học tập để tương tác và chấm điểm trực tuyến toàn bộ đề.</p>
     ${sampleCardsHtml}
   </main>
 </body>
-</html>`;
+</html>`);
 }

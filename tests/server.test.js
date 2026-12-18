@@ -145,10 +145,38 @@ test('HTTP server authenticates Admin & Student accounts and activates student a
     assert.equal(me.user.activeSubscriptions.length, 1);
     assert.equal(me.user.activeSubscriptions[0].planId, 'plan_30k');
 
-    // Student downloads full Extra deck using their account authToken!
+    // Student opens full Extra deck online using their account authToken!
+    const fullExtra = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/full?token=${encodeURIComponent(stuToken)}`);
+    assert.equal(fullExtra.status, 200);
+    assert.ok((await fullExtra.text()).includes('CÂU 6 CHỈ MỞ KHI TÀI KHOẢN CÓ GÓI'));
+
+    // Downloading .html file to computer is strictly disabled (even for paid accounts & admin)!
     const dlExtra = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/download?token=${encodeURIComponent(stuToken)}`);
-    assert.equal(dlExtra.status, 200);
-    assert.ok((await dlExtra.text()).includes('CÂU 6 CHỈ MỞ KHI TÀI KHOẢN CÓ GÓI'));
+    assert.equal(dlExtra.status, 403);
+    assert.equal(dlExtra.headers.get('content-disposition'), null);
+    const dlAdmin = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/download?token=${encodeURIComponent(admLogin.authToken)}`);
+    assert.equal(dlAdmin.status, 403);
+
+    // Server serves gzip-compressed, player-optimized HTML with ETag support for zero-lag deck opening
+    const rawHttpGzipCheck = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/full`, {
+      headers: {
+        authorization: `Bearer ${stuToken}`,
+        'accept-encoding': 'gzip'
+      }
+    });
+    assert.equal(rawHttpGzipCheck.status, 200);
+    const etag = rawHttpGzipCheck.headers.get('etag');
+    assert.ok(etag, 'Deck response must include ETag header for instant repeat opens');
+    const optimizedBody = await rawHttpGzipCheck.text();
+    assert.match(optimizedBody, /id="decuong-perf-boost"/, 'Served deck HTML must include player anti-lag boost');
+
+    const notModifiedRes = await fetch(`${ctx.baseUrl}/api/decks/${extraDeck.id}/full`, {
+      headers: {
+        authorization: `Bearer ${stuToken}`,
+        'if-none-match': etag
+      }
+    });
+    assert.equal(notModifiedRes.status, 304, 'Repeat deck open with matching ETag must return 304 Not Modified');
   } finally {
     await ctx.close();
   }

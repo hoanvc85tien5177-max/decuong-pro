@@ -34,10 +34,40 @@ const state = {
   searchQuery: '',
   pendingCheckout: null,
   activePlayerDeck: null,
+  playerFullscreen: false,
   studyHeartbeatTimer: null,
   stagedFiles: [],
   adminDashboard: null
 };
+
+// Bounded In-Memory Deck HTML Cache for Instant Zero-Lag Re-opens & Hover Previews
+const previewHtmlCache = new Map(); // deckId -> { html, ts }
+const fullDeckHtmlCache = new Map(); // `${deckId}:${token}` -> { html, ts }
+let activePlayerAbort = null;
+
+function clearClientDeckCaches() {
+  previewHtmlCache.clear();
+  fullDeckHtmlCache.clear();
+}
+
+function prefetchPreviewDeck(deckId) {
+  if (!deckId) return;
+  const cached = previewHtmlCache.get(deckId);
+  if (cached && Date.now() - cached.ts < 120000) return;
+  fetch(`/api/decks/${encodeURIComponent(deckId)}/preview`, {
+    headers: { 'x-device-id': state.deviceId }
+  })
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((html) => {
+      if (!html) return;
+      if (previewHtmlCache.size >= 15) {
+        const oldestKey = previewHtmlCache.keys().next().value;
+        previewHtmlCache.delete(oldestKey);
+      }
+      previewHtmlCache.set(deckId, { html, ts: Date.now() });
+    })
+    .catch(() => {});
+}
 
 // --- ACCESSIBLE MODAL STACK (FOCUS TRAP + BODY SCROLL LOCK + RETURN FOCUS) ---
 const modalStack = []; // [{ id, opener }]
@@ -271,6 +301,7 @@ function stopStudyHeartbeat() {
 function setSession(token, user) {
   state.authToken = token || '';
   state.currentUser = user || null;
+  fullDeckHtmlCache.clear();
   if (token) {
     localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
   } else {
@@ -563,24 +594,20 @@ function renderDecksGrid() {
       }
 
       const accessNote = unlocked
-        ? 'Tài khoản của bạn đã có quyền làm toàn bộ đề và tải file .HTML gốc.'
+        ? 'Đã kích hoạt trên tài khoản — Bấm để làm toàn bộ đề và chấm điểm trực tuyến.'
         : isExtra
           ? `Tài liệu ngoài chỉ kích hoạt trong Gói ${p30} / 2 tháng (không bán lẻ).`
           : `Mở khóa theo tài khoản với Gói ${deck.grade} (${p15}) hoặc Gói Đầy Đủ (${p30}).`;
 
       const actionsHtml = unlocked
         ? `<div class="flex items-center gap-2 pt-3">
-             <button type="button" class="btn-play-deck btn-ui btn-indigo flex-1 !px-3 text-xs" data-id="${deck.id}">
+             <button type="button" class="btn-play-deck btn-ui btn-harmonious w-full !px-3.5 text-xs" data-id="${deck.id}">
                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-               <span>Mở toàn bộ đề</span>
+               <span>Mở làm bài toàn bộ đề</span>
              </button>
-             <a href="/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}&amp;did=${encodeURIComponent(state.deviceId)}" class="btn-ui btn-harmonious !px-3.5 text-xs">
-               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-               <span>Tải .HTML</span>
-             </a>
            </div>`
         : `<div class="flex items-center gap-2 pt-3">
-             <button type="button" class="btn-play-deck btn-ui btn-quiet flex-1 !px-3 text-xs" data-id="${deck.id}">
+             <button type="button" class="btn-play-deck btn-ui btn-quiet flex-1 !px-3 text-xs" data-id="${deck.id}" data-preview="1">
                <span>Làm thử ${deck.previewLimit || 5} câu</span>
              </button>
              <button type="button" class="btn-subscribe-deck btn-ui ${isExtra ? 'btn-harmonious' : 'btn-indigo'} flex-1 !px-3 text-xs" data-id="${deck.id}">
@@ -612,6 +639,10 @@ function renderDecksGrid() {
     .join('');
 
   grid.querySelectorAll('.btn-play-deck').forEach((btn) => {
+    if (btn.dataset.preview === '1') {
+      btn.addEventListener('pointerenter', () => prefetchPreviewDeck(btn.dataset.id), { passive: true, once: true });
+      btn.addEventListener('focus', () => prefetchPreviewDeck(btn.dataset.id), { passive: true, once: true });
+    }
     btn.addEventListener('click', () => {
       const deck = state.decks.find((d) => d.id === btn.dataset.id);
       if (deck) openPlayerModal(deck);
@@ -698,7 +729,7 @@ function renderAccountModalContent() {
 
   const subsWrap = document.getElementById('accActiveSubsList');
   if (u.role === 'admin') {
-    subsWrap.innerHTML = `<div class="p-4 rounded-xl badge-indigo text-xs font-semibold">Tài khoản Admin có toàn quyền mở, kiểm thử và tải về mọi tài liệu trên hệ thống.</div>`;
+    subsWrap.innerHTML = `<div class="p-4 rounded-xl badge-indigo text-xs font-semibold">Tài khoản Admin có toàn quyền mở và kiểm thử trực tuyến mọi bộ đề trên hệ thống.</div>`;
   } else if (!u.activeSubscriptions || u.activeSubscriptions.length === 0) {
     subsWrap.innerHTML = `<div class="bg-subtle p-4 rounded-xl border border-hairline text-xs text-secondary">Tài khoản chưa có gói học tập đang hoạt động. Bạn hãy chọn Gói 15.000đ hoặc 30.000đ trên trang chủ để kích hoạt.</div>`;
   } else {
@@ -756,30 +787,60 @@ function renderAccountModalContent() {
           .join('');
 }
 
-// --- PLAYER MODAL WITH LOADING SKELETON ---
-function openPlayerModal(deck) {
+// --- ZERO-LAG ONLINE QUIZ PLAYER (SRCDOC STREAMING + FULLSCREEN + NO FILE DOWNLOAD) ---
+function setPlayerFullscreen(enable) {
+  state.playerFullscreen = Boolean(enable);
+  const modal = document.getElementById('playerModal');
+  const btn = document.getElementById('btnPlayerFullscreen');
+  const expandIcon = document.getElementById('iconPlayerExpand');
+  const shrinkIcon = document.getElementById('iconPlayerShrink');
+  const label = document.getElementById('btnPlayerFullscreenText');
+
+  modal.classList.toggle('is-fullscreen', state.playerFullscreen);
+  btn.setAttribute('aria-pressed', state.playerFullscreen ? 'true' : 'false');
+  expandIcon.classList.toggle('hidden', state.playerFullscreen);
+  shrinkIcon.classList.toggle('hidden', !state.playerFullscreen);
+  label.textContent = state.playerFullscreen ? 'Thu gọn khung' : 'Toàn màn hình';
+}
+
+function hidePlayerLoader() {
+  const loader = document.getElementById('iframeLoader');
+  if (loader) loader.classList.add('hidden');
+}
+
+function mountQuizHtmlIntoIframe(iframe, html) {
+  requestAnimationFrame(() => {
+    if (!state.activePlayerDeck) return;
+    iframe.onload = () => {
+      hidePlayerLoader();
+    };
+    iframe.srcdoc = html;
+  });
+}
+
+async function openPlayerModal(deck) {
+  if (activePlayerAbort) {
+    activePlayerAbort.abort();
+    activePlayerAbort = null;
+  }
+
   state.activePlayerDeck = deck;
   const unlocked = canCurrentUserAccessDeck(deck);
   const badge = document.getElementById('playerModeBadge');
   const title = document.getElementById('playerModalTitle');
+  const metaEl = document.getElementById('playerModalMeta');
   const btnSub = document.getElementById('btnPlayerSubscribe');
   const btnSubText = document.getElementById('btnPlayerSubscribeText');
-  const btnDownload = document.getElementById('btnPlayerDownload');
-  const btnNewTab = document.getElementById('btnPlayerNewTab');
   const iframe = document.getElementById('quizIframe');
   const loader = document.getElementById('iframeLoader');
 
   title.textContent = deck.title;
-  const targetUrl = unlocked
-    ? `/api/decks/${deck.id}/full?token=${encodeURIComponent(state.authToken)}&did=${encodeURIComponent(state.deviceId)}`
-    : `/api/decks/${deck.id}/preview`;
+  metaEl.textContent = `· ${deck.subject} · ${deck.grade} · ${deck.totalQuestions || 0} câu`;
 
   if (unlocked) {
-    badge.textContent = 'Đã mở khóa theo tài khoản';
+    badge.textContent = 'Trực tuyến · Đã mở khóa TK';
     badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 badge-jade';
     btnSub.classList.add('hidden');
-    btnDownload.classList.remove('hidden');
-    btnDownload.href = `/api/decks/${deck.id}/download?token=${encodeURIComponent(state.authToken)}&did=${encodeURIComponent(state.deviceId)}`;
     startStudyHeartbeat();
   } else {
     badge.textContent = `Làm thử ${deck.previewLimit || 5} câu`;
@@ -789,23 +850,92 @@ function openPlayerModal(deck) {
       deck.category === 'extra'
         ? 'Mua Gói 30.000đ (2 tháng) kích hoạt TK'
         : `Mua Gói ${deck.grade} (15.000đ / 2 tháng) kích hoạt TK`;
-    btnDownload.classList.add('hidden');
   }
 
   loader.classList.remove('hidden');
-  btnNewTab.href = targetUrl;
-  iframe.onload = () => {
-    loader.classList.add('hidden');
-  };
-  iframe.src = targetUrl;
+  iframe.onload = null;
   showModal('playerModal', 'btnClosePlayer');
+
+  // Fast path 1: Instant 0ms mount from warmed client cache
+  if (!unlocked) {
+    const cachedPrev = previewHtmlCache.get(deck.id);
+    if (cachedPrev && Date.now() - cachedPrev.ts < 120000) {
+      mountQuizHtmlIntoIframe(iframe, cachedPrev.html);
+      return;
+    }
+  } else {
+    const fullKey = `${deck.id}:${state.authToken}`;
+    const cachedFull = fullDeckHtmlCache.get(fullKey);
+    if (cachedFull && Date.now() - cachedFull.ts < 45000) {
+      mountQuizHtmlIntoIframe(iframe, cachedFull.html);
+      return;
+    }
+  }
+
+  // Fast path 2: Async gzipped fetch with lock/auth error handling
+  const controller = new AbortController();
+  activePlayerAbort = controller;
+  const endpoint = unlocked
+    ? `/api/decks/${encodeURIComponent(deck.id)}/full`
+    : `/api/decks/${encodeURIComponent(deck.id)}/preview`;
+
+  try {
+    const res = await fetch(endpoint, {
+      headers: authHeaders(),
+      signal: controller.signal
+    });
+    if (controller.signal.aborted) return;
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      closePlayerModal();
+      if (errBody.locked) {
+        showLockedAccountModal(errBody.error || errBody.lockReason);
+        return;
+      }
+      showToast(errBody.error || 'Không thể mở bộ đề này');
+      return;
+    }
+
+    const html = await res.text();
+    if (controller.signal.aborted) return;
+
+    if (!unlocked) {
+      previewHtmlCache.set(deck.id, { html, ts: Date.now() });
+    } else {
+      if (fullDeckHtmlCache.size >= 8) {
+        const oldest = fullDeckHtmlCache.keys().next().value;
+        fullDeckHtmlCache.delete(oldest);
+      }
+      fullDeckHtmlCache.set(`${deck.id}:${state.authToken}`, { html, ts: Date.now() });
+    }
+
+    mountQuizHtmlIntoIframe(iframe, html);
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    closePlayerModal();
+    showToast('Kết nối mạng tạm gián đoạn, vui lòng mở lại bộ đề.');
+  } finally {
+    if (activePlayerAbort === controller) {
+      activePlayerAbort = null;
+    }
+  }
 }
 
 function closePlayerModal() {
+  if (activePlayerAbort) {
+    activePlayerAbort.abort();
+    activePlayerAbort = null;
+  }
   stopStudyHeartbeat();
+  state.activePlayerDeck = null;
+  if (state.playerFullscreen) {
+    setPlayerFullscreen(false);
+  }
   hideModal('playerModal');
   const iframe = document.getElementById('quizIframe');
   iframe.onload = null;
+  iframe.removeAttribute('srcdoc');
   iframe.src = 'about:blank';
 }
 
@@ -1235,7 +1365,7 @@ function renderAdminDashboard() {
               <span class="text-xs font-medium text-secondary">${escapeHtml(dk.subject)} · ${escapeHtml(dk.grade)}</span>
             </div>
             <div class="font-semibold text-sm sm:text-base truncate">${escapeHtml(dk.title)}</div>
-            <div class="text-xs text-tertiary font-mono-num">${dk.totalQuestions} câu · ${dk.views || 0} lượt xem · ${dk.downloads || 0} lượt tải</div>
+            <div class="text-xs text-tertiary font-mono-num">${dk.totalQuestions} câu · ${dk.views || 0} lượt mở học</div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -1259,6 +1389,7 @@ function renderAdminDashboard() {
           body: JSON.stringify({ category: nextCat })
         });
         showToast('Đã cập nhật phân loại tài liệu');
+        clearClientDeckCaches();
         await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
       })
     );
@@ -1273,6 +1404,7 @@ function renderAdminDashboard() {
       });
       if (!confirmed) return;
       await adminFetch(`/api/admin/decks/${b.dataset.id}`, { method: 'DELETE' });
+      clearClientDeckCaches();
       showToast('Đã xóa tài liệu khỏi thư viện');
       await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
     });
@@ -1549,11 +1681,16 @@ function bindEvents() {
   // Search Input + Clear Button
   const searchInput = document.getElementById('searchInput');
   const btnClearSearch = document.getElementById('btnClearSearch');
+  let searchRafId = 0;
   searchInput.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
     btnClearSearch.classList.toggle('hidden', !state.searchQuery);
     btnClearSearch.classList.toggle('inline-flex', Boolean(state.searchQuery));
-    renderDecksGrid();
+    if (searchRafId) cancelAnimationFrame(searchRafId);
+    searchRafId = requestAnimationFrame(() => {
+      searchRafId = 0;
+      renderDecksGrid();
+    });
   });
   btnClearSearch.addEventListener('click', () => {
     searchInput.value = '';
@@ -1586,6 +1723,9 @@ function bindEvents() {
 
   // Player controls
   document.getElementById('btnClosePlayer').addEventListener('click', closePlayerModal);
+  document.getElementById('btnPlayerFullscreen').addEventListener('click', () => {
+    setPlayerFullscreen(!state.playerFullscreen);
+  });
   document.getElementById('btnPlayerSubscribe').addEventListener('click', () => {
     const deck = state.activePlayerDeck;
     closePlayerModal();
@@ -1597,7 +1737,12 @@ function bindEvents() {
   });
 
   window.addEventListener('message', (ev) => {
-    if (ev.data && ev.data.type === 'DECUONG_REQUEST_UNLOCK' && state.activePlayerDeck) {
+    if (!ev.data || typeof ev.data !== 'object') return;
+    if (ev.data.type === 'DECUONG_PLAYER_READY') {
+      hidePlayerLoader();
+      return;
+    }
+    if (ev.data.type === 'DECUONG_REQUEST_UNLOCK' && state.activePlayerDeck) {
       const deck = state.activePlayerDeck;
       closePlayerModal();
       const planId = deck.category === 'extra' ? 'plan_30k' : 'plan_15k';
@@ -1770,6 +1915,7 @@ function bindEvents() {
       }
 
       state.stagedFiles = [];
+      clearClientDeckCaches();
       e.target.reset();
       document.getElementById('upPreviewLimit').value = 5;
       document.getElementById('analyzedFileBanner').classList.add('hidden');
@@ -1844,8 +1990,12 @@ function bindEvents() {
     }
   });
 
-  // Global Keyboard Focus Trap + Topmost Escape Handler
+  // Global Keyboard Focus Trap + Topmost Escape Handler + Anti-Save Guard while Player is open
   document.addEventListener('keydown', (e) => {
+    if (state.activePlayerDeck && (e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      return;
+    }
     handleModalFocusTrap(e);
     if (e.key === 'Escape' && modalStack.length > 0) {
       const topId = modalStack[modalStack.length - 1].id;

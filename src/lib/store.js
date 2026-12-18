@@ -167,11 +167,36 @@ export function createStore(dataDir) {
   const uploadsDir = path.join(dataDir, 'uploads');
   const dbPath = path.join(dataDir, 'db.json');
 
+  let dbCache = null;
+  const rawHtmlCache = new Map();
+  let flushTimer = null;
+  let disposed = false;
+
   let writeChain = Promise.resolve();
   function withLock(fn) {
     const next = writeChain.then(fn, fn);
     writeChain = next.catch(() => {});
     return next;
+  }
+
+  function scheduleBackgroundFlush() {
+    if (disposed || flushTimer) return;
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      if (disposed || !dbCache) return;
+      withLock(async () => {
+        if (disposed || !dbCache) return;
+        try {
+          await fs.access(dataDir);
+          await writeDb(dbCache, { ensureDir: false });
+        } catch {
+          // Ignore if temp test directory was already torn down
+        }
+      });
+    }, 300);
+    if (typeof flushTimer.unref === 'function') {
+      flushTimer.unref();
+    }
   }
 
   function defaultDb() {
@@ -289,18 +314,31 @@ export function createStore(dataDir) {
   }
 
   async function readDb() {
+    if (dbCache) {
+      return dbCache;
+    }
     try {
       const txt = await fs.readFile(dbPath, 'utf8');
-      return normalizeDbShape(JSON.parse(txt));
+      dbCache = normalizeDbShape(JSON.parse(txt));
+      return dbCache;
     } catch {
       const fresh = defaultDb();
+      dbCache = fresh;
       await writeDb(fresh);
       return fresh;
     }
   }
 
-  async function writeDb(data) {
-    await fs.mkdir(uploadsDir, { recursive: true });
+  async function writeDb(data, { ensureDir = true } = {}) {
+    dbCache = data;
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    if (disposed) return;
+    if (ensureDir) {
+      await fs.mkdir(uploadsDir, { recursive: true });
+    }
     const tmp = `${dbPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fs.writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
     try {
@@ -359,6 +397,7 @@ export function createStore(dataDir) {
 
     let existing = user.devices.find((d) => d.deviceId === dev.deviceId);
     let changed = false;
+    let critical = false;
     const maxDevices = Math.max(1, Number(db.settings.maxDevicesPerAccount ?? 2));
     const autoLock = db.settings.autoLockOnShare !== false;
 
@@ -375,7 +414,7 @@ export function createStore(dataDir) {
         });
         const reason = `Phát hiện chia sẻ tài khoản trên ${user.devices.length} thiết bị khác nhau (vượt giới hạn tối đa ${maxDevices} thiết bị)`;
         lockUserRecord(db, user, 'auto_lock_device_limit', reason, nowMs);
-        return { allowed: false, locked: true, reason, changed: true };
+        return { allowed: false, locked: true, reason, changed: true, critical: true };
       }
 
       existing = {
@@ -388,6 +427,7 @@ export function createStore(dataDir) {
       };
       user.devices.push(existing);
       changed = true;
+      critical = true;
     } else {
       existing.lastSeenAt = nowIso;
       if (dev.ip && dev.ip !== '127.0.0.1') existing.ip = dev.ip;
@@ -408,11 +448,11 @@ export function createStore(dataDir) {
       if (otherActive) {
         const reason = `Phát hiện 2 thiết bị (${otherActive.label} và ${existing.label}) mở học cùng một thời điểm — Khóa chống dùng chung`;
         lockUserRecord(db, user, 'auto_lock_concurrent', reason, nowMs);
-        return { allowed: false, locked: true, reason, changed: true };
+        return { allowed: false, locked: true, reason, changed: true, critical: true };
       }
     }
 
-    return { allowed: true, changed };
+    return { allowed: true, changed, critical };
   }
 
   function formatLockedError(user, settings) {
@@ -469,6 +509,15 @@ export function createStore(dataDir) {
     async init() {
       await fs.mkdir(uploadsDir, { recursive: true });
       await readDb();
+    },
+
+    dispose() {
+      disposed = true;
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      rawHtmlCache.clear();
     },
 
     // --- USER & ADMIN AUTHENTICATION WITH DEVICE GUARD ---
@@ -585,8 +634,10 @@ export function createStore(dataDir) {
         if (!user) return { ok: false, status: 401, error: 'Tài khoản không tồn tại' };
 
         const guard = trackDeviceAndEnforceAntiSharing(db, user, deviceMeta, { isStudying, nowMs });
-        if (guard.changed) {
+        if (guard.critical) {
           await writeDb(db);
+        } else if (guard.changed) {
+          scheduleBackgroundFlush();
         }
         if (!guard.allowed) {
           return {
@@ -821,6 +872,7 @@ export function createStore(dataDir) {
         };
 
         await fs.writeFile(path.join(uploadsDir, `${id}.html`), htmlContent, 'utf8');
+        rawHtmlCache.set(id, htmlContent);
         const db = await readDb();
         db.decks.push(deck);
         await writeDb(db);
@@ -846,7 +898,8 @@ export function createStore(dataDir) {
           category: nextCat,
           previewLimit: patch.previewLimit !== undefined ? Math.max(1, Math.min(30, Math.round(Number(patch.previewLimit)))) : cur.previewLimit,
           badge: patch.badge !== undefined ? String(patch.badge).trim() : cur.badge,
-          featured: patch.featured !== undefined ? Boolean(patch.featured) : cur.featured
+          featured: patch.featured !== undefined ? Boolean(patch.featured) : cur.featured,
+          updatedAt: new Date().toISOString()
         };
 
         db.decks[idx] = updated;
@@ -862,29 +915,27 @@ export function createStore(dataDir) {
         const before = db.decks.length;
         db.decks = db.decks.filter((d) => d.id !== id);
         if (db.decks.length === before) return false;
+        rawHtmlCache.delete(id);
         await writeDb(db);
         await fs.unlink(path.join(uploadsDir, `${id}.html`)).catch(() => {});
         return true;
       });
     },
 
-    async getDeckHtml(id, { countView = false, countDownload = false } = {}) {
+    async getDeckHtml(id, { countView = false } = {}) {
       if (!SAFE_ID_RE.test(String(id))) return null;
       const db = await readDb();
       const deck = db.decks.find((d) => d.id === id);
       if (!deck) return null;
       try {
-        const html = await fs.readFile(path.join(uploadsDir, `${id}.html`), 'utf8');
-        if (countView || countDownload) {
-          await withLock(async () => {
-            const fresh = await readDb();
-            const d = fresh.decks.find((x) => x.id === id);
-            if (d) {
-              if (countView) d.views = (d.views || 0) + 1;
-              if (countDownload) d.downloads = (d.downloads || 0) + 1;
-              await writeDb(fresh);
-            }
-          });
+        let html = rawHtmlCache.get(id);
+        if (typeof html !== 'string') {
+          html = await fs.readFile(path.join(uploadsDir, `${id}.html`), 'utf8');
+          rawHtmlCache.set(id, html);
+        }
+        if (countView) {
+          deck.views = (deck.views || 0) + 1;
+          scheduleBackgroundFlush();
         }
         return { deck, html };
       } catch {
@@ -1040,8 +1091,10 @@ export function createStore(dataDir) {
             isStudying: trackStudy,
             nowMs
           });
-          if (guard.changed) {
+          if (guard.critical) {
             await withLock(async () => writeDb(db));
+          } else if (guard.changed) {
+            scheduleBackgroundFlush();
           }
           if (!guard.allowed) return false;
         }

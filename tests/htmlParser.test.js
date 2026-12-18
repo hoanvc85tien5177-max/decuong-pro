@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { analyzeQuizHtml, buildPreviewHtml } from '../src/lib/htmlParser.js';
+import { analyzeQuizHtml, buildPreviewHtml, optimizeDeckHtmlForPlayer } from '../src/lib/htmlParser.js';
 
 const SAMPLE_DECUONG_HTML = `<!DOCTYPE html>
 <html lang="vi">
@@ -147,4 +147,26 @@ test('analyzeQuizHtml works accurately on the real Desktop Tin Hoc 11 HTML file'
   assert.equal(meta.tfCount, 8);
   assert.equal(meta.tfItemCount, 32);
   assert.equal(meta.essayCount, 5);
+});
+
+test('optimizeDeckHtmlForPlayer unblocks Google Fonts @import, injects content-visibility virtualization, ready handshake, and Ctrl+S guard', () => {
+  const rawDeck = `<!DOCTYPE html><html lang="vi"><head>
+    <title>Đề Luyện Thi</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+      body { font-family: 'Inter', sans-serif; }
+    </style>
+  </head><body><div class="question-card">Câu 1</div></body></html>`;
+
+  const optimized = optimizeDeckHtmlForPlayer(rawDeck);
+
+  assert.doesNotMatch(optimized, /@import\s+url\(['"]https:\/\/fonts\.googleapis\.com/i, 'Must remove render-blocking CSS @import for Google Fonts');
+  assert.match(optimized, /media="print"\s+onload="this\.media='all'"/, 'Must load Google Fonts asynchronously without blocking first paint');
+  assert.match(optimized, /id="decuong-perf-boost"/, 'Must inject CSS virtualization stylesheet');
+  assert.match(optimized, /content-visibility:\s*auto/, 'Must enable content-visibility virtualization on question cards');
+  assert.match(optimized, /DECUONG_PLAYER_READY/, 'Must post instant DOM ready message to parent player');
+  assert.match(optimized, /preventDefault/, 'Must guard against Ctrl+S saving raw HTML file');
+  // Calling twice must be idempotent
+  const twice = optimizeDeckHtmlForPlayer(optimized);
+  assert.equal(twice, optimized);
 });

@@ -1,8 +1,10 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { createStore } from './lib/store.js';
-import { analyzeQuizHtml, buildPreviewHtml } from './lib/htmlParser.js';
+import { analyzeQuizHtml, buildPreviewHtml, optimizeDeckHtmlForPlayer } from './lib/htmlParser.js';
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
@@ -25,13 +27,36 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function sendHtml(res, status, html, extraHeaders = {}) {
-  res.writeHead(status, {
+function sendCompiledHtml(req, res, status, compiled) {
+  const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
+  if (ifNoneMatch && ifNoneMatch === compiled.etag) {
+    res.writeHead(304, {
+      etag: compiled.etag,
+      'cache-control': 'private, no-cache',
+      vary: 'Accept-Encoding'
+    });
+    return res.end();
+  }
+
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  const useGzip = /\bgzip\b/i.test(acceptEnc) && compiled.gzipBuf;
+  const headers = {
     'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    ...extraHeaders
-  });
-  res.end(html);
+    'cache-control': 'private, no-cache',
+    etag: compiled.etag,
+    vary: 'Accept-Encoding'
+  };
+
+  if (useGzip) {
+    headers['content-encoding'] = 'gzip';
+    headers['content-length'] = compiled.gzipBuf.length;
+    res.writeHead(status, headers);
+    return res.end(compiled.gzipBuf);
+  }
+
+  headers['content-length'] = compiled.utf8Buf.length;
+  res.writeHead(status, headers);
+  return res.end(compiled.utf8Buf);
 }
 
 function extractBearerToken(req) {
@@ -82,6 +107,42 @@ export async function createAppServer({ dataDir, publicDir }) {
   const store = createStore(dataDir);
   await store.init();
   const resolvedPublicDir = path.resolve(publicDir);
+  const compiledDeckCache = new Map();
+
+  function getOrBuildCompiledDeck(deck, rawHtml, mode) {
+    const stamp = deck.updatedAt || deck.createdAt || '';
+    const cacheKey = `${deck.id}:${mode}:${deck.previewLimit}:${deck.category}:${deck.grade}:${stamp}`;
+    const hit = compiledDeckCache.get(cacheKey);
+    if (hit) return hit;
+
+    let finalHtml;
+    if (mode === 'full') {
+      finalHtml = optimizeDeckHtmlForPlayer(rawHtml);
+    } else {
+      const planHint =
+        deck.category === 'extra'
+          ? 'Tài liệu ngoài • Đăng ký Gói 30.000đ (2 tháng) để kích hoạt tài khoản'
+          : `Đăng ký Gói ${deck.grade} • 15.000đ / 2 tháng để kích hoạt tài khoản`;
+      finalHtml = buildPreviewHtml(rawHtml, {
+        mcqLimit: deck.previewLimit || 5,
+        tfLimit: 1,
+        essayLimit: 1,
+        planHint
+      });
+    }
+
+    const utf8Buf = Buffer.from(finalHtml, 'utf8');
+    const gzipBuf = zlib.gzipSync(utf8Buf, { level: zlib.constants.Z_BEST_SPEED });
+    const hash = crypto.createHash('sha1').update(utf8Buf).digest('hex').slice(0, 16);
+    const etag = `W/"${deck.id}-${mode}-${hash}"`;
+    const entry = { utf8Buf, gzipBuf, etag };
+
+    if (compiledDeckCache.size > 120) {
+      compiledDeckCache.clear();
+    }
+    compiledDeckCache.set(cacheKey, entry);
+    return entry;
+  }
 
   async function requireAdmin(req, res) {
     const bearerToken = extractBearerToken(req);
@@ -178,12 +239,17 @@ export async function createAppServer({ dataDir, publicDir }) {
       const deckRoute = pathname.match(/^\/api\/decks\/([a-zA-Z0-9_-]+)\/(preview|full|download)$/);
       if (deckRoute && method === 'GET') {
         const [, deckId, action] = deckRoute;
-        const token = urlObj.searchParams.get('token') || extractBearerToken(req) || '';
 
-        const record = await store.getDeckHtml(deckId, {
-          countView: action === 'preview' || action === 'full',
-          countDownload: action === 'download'
-        });
+        // Strict copyright & anti-sharing policy: downloading raw .HTML files to computer is disabled
+        if (action === 'download') {
+          return sendJson(res, 403, {
+            ok: false,
+            error: 'Chức năng tải file về máy đã bị vô hiệu hóa để bảo vệ bản quyền. Vui lòng đăng nhập tài khoản để làm bài trực tuyến trên web.'
+          });
+        }
+
+        const token = urlObj.searchParams.get('token') || extractBearerToken(req) || '';
+        const record = await store.getDeckHtml(deckId, { countView: true });
         if (!record) {
           return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu này' });
         }
@@ -192,24 +258,12 @@ export async function createAppServer({ dataDir, publicDir }) {
         const hasDeviceHint = Boolean(deviceMeta.deviceId || deviceMeta.userAgent);
         const authorized = await store.canAccessDeck(deck, token, {
           deviceMeta: hasDeviceHint ? deviceMeta : null,
-          trackStudy: action === 'full' || action === 'download'
+          trackStudy: action === 'full'
         });
 
         if (action === 'preview') {
-          if (authorized) {
-            return sendHtml(res, 200, html);
-          }
-          const planHint =
-            deck.category === 'extra'
-              ? 'Tài liệu ngoài • Đăng ký Gói 30.000đ (2 tháng) để kích hoạt tài khoản'
-              : `Đăng ký Gói ${deck.grade} • 15.000đ / 2 tháng để kích hoạt tài khoản`;
-          const sliced = buildPreviewHtml(html, {
-            mcqLimit: deck.previewLimit || 5,
-            tfLimit: 1,
-            essayLimit: 1,
-            planHint
-          });
-          return sendHtml(res, 200, sliced);
+          const compiled = getOrBuildCompiledDeck(deck, html, authorized ? 'full' : 'preview');
+          return sendCompiledHtml(req, res, 200, compiled);
         }
 
         if (!authorized) {
@@ -229,17 +283,8 @@ export async function createAppServer({ dataDir, publicDir }) {
           return sendJson(res, 403, { ok: false, error: msg });
         }
 
-        if (action === 'full') {
-          return sendHtml(res, 200, html);
-        }
-
-        if (action === 'download') {
-          const safeFileName = (deck.fileName || `${deck.title}.html`).replace(/["\r\n]/g, '');
-          const encodedName = encodeURIComponent(safeFileName);
-          return sendHtml(res, 200, html, {
-            'content-disposition': `attachment; filename="tai-lieu.html"; filename*=UTF-8''${encodedName}`
-          });
-        }
+        const compiledFull = getOrBuildCompiledDeck(deck, html, 'full');
+        return sendCompiledHtml(req, res, 200, compiledFull);
       }
 
       if (method === 'POST' && pathname === '/api/orders') {
@@ -275,6 +320,7 @@ export async function createAppServer({ dataDir, publicDir }) {
         if (method === 'POST' && pathname === '/api/admin/decks') {
           const body = await readJsonBody(req);
           const deck = await store.createDeck(body);
+          compiledDeckCache.clear();
           return sendJson(res, 201, { ok: true, deck });
         }
 
@@ -285,11 +331,13 @@ export async function createAppServer({ dataDir, publicDir }) {
             const body = await readJsonBody(req);
             const deck = await store.updateDeck(deckId, body);
             if (!deck) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu' });
+            compiledDeckCache.clear();
             return sendJson(res, 200, { ok: true, deck });
           }
           if (method === 'DELETE') {
             const removed = await store.deleteDeck(deckId);
             if (!removed) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài liệu' });
+            compiledDeckCache.clear();
             return sendJson(res, 200, { ok: true });
           }
         }
@@ -395,6 +443,11 @@ export async function createAppServer({ dataDir, publicDir }) {
       const status = err.status || 400;
       sendJson(res, status, { ok: false, error: err.message || 'Lỗi máy chủ' });
     }
+  });
+
+  server.on('close', () => {
+    store.dispose?.();
+    compiledDeckCache.clear();
   });
 
   return { server, store };

@@ -30,6 +30,10 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /id="confirmModal"/, 'Must include custom accessible confirmation dialog');
     assert.match(html, /id="lockedAlertModal"/, 'Must include locked account alert modal');
     assert.match(html, /id="btnRunSecurityScan"/, 'Must include Admin anti-sharing scanner button');
+    assert.match(html, /id="btnPlayerFullscreen"/, 'Must include zero-reload fullscreen toggle in player modal');
+    assert.doesNotMatch(html, /id="btnPlayerDownload"|Tải file \.HTML về máy/i, 'Must remove HTML file download button from player modal');
+    assert.doesNotMatch(html, /tải về học ngoại tuyến|tải file <code>\.html<\/code>/i, 'Must remove offline HTML download promises from storefront copy');
+    assert.match(html, /id="btnDownloadQrImg"/, 'Must keep payment QR image download button in checkout modal');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /15\.000đ/);
@@ -41,12 +45,16 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
     assert.match(cssText, /--grad-harmonious:/);
     assert.match(cssText, /prefers-reduced-motion/);
+    assert.doesNotMatch(cssText, /background-attachment:\s*fixed/i, 'Must avoid background-attachment: fixed to prevent scroll/modal repaint lag');
+    assert.equal(EMOJI_RE.test(cssText), false, 'styles.css must contain zero emojis');
 
     const jsText = await (await fetch(`${baseUrl}/app.js`)).text();
     assert.equal(EMOJI_RE.test(jsText), false, 'app.js must contain zero emojis');
     assert.match(jsText, /\/api\/auth\/login/);
     assert.match(jsText, /\/api\/auth\/register/);
     assert.match(jsText, /\/api\/admin\/users\//);
+    assert.match(jsText, /DECUONG_PLAYER_READY/, 'app.js must listen for instant player DOM-ready handshake');
+    assert.doesNotMatch(jsText, /\/download\?token=|Tải \.HTML|btnPlayerDownload/, 'app.js must have zero HTML file download links or buttons');
 
     // Verify real QR image asset & PHAN THANH TUAN + Zalo 0383034255 settings
     const qrRes = await fetch(`${baseUrl}/payment-qr.jpg`);
