@@ -34,6 +34,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.doesNotMatch(html, /id="btnPlayerDownload"|Tải file \.HTML về máy/i, 'Must remove HTML file download button from player modal');
     assert.doesNotMatch(html, /tải về học ngoại tuyến|tải file <code>\.html<\/code>/i, 'Must remove offline HTML download promises from storefront copy');
     assert.match(html, /id="btnDownloadQrImg"/, 'Must keep payment QR image download button in checkout modal');
+    assert.match(html, /Làm thử miễn phí một số đề/, 'Trust badge must say Làm thử miễn phí một số đề');
+    assert.doesNotMatch(html, /Làm thử miễn phí mọi đề/, 'Trust badge must not say Làm thử miễn phí mọi đề');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /15\.000đ/);
