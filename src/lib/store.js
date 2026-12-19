@@ -1,7 +1,19 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import pg from 'pg';
 import { analyzeQuizHtml } from './htmlParser.js';
+
+function normalizePgConnectionString(rawUrl = '') {
+  try {
+    const parsed = new URL(rawUrl);
+    // node-postgres manages TLS cleanly with ssl option; strip libpq-only channel_binding param if present
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
 const USERNAME_RE = /^[a-z0-9._@-]{3,32}$/;
@@ -163,9 +175,21 @@ function sanitizeUser(user, nowMs = Date.now()) {
   };
 }
 
-export function createStore(dataDir) {
+export function createStore(dataDir, options = {}) {
   const uploadsDir = path.join(dataDir, 'uploads');
   const dbPath = path.join(dataDir, 'db.json');
+  const rawDbUrl = String(options.databaseUrl ?? process.env.DATABASE_URL ?? '').trim();
+  const usePg = Boolean(rawDbUrl);
+  const pgPool = usePg
+    ? new pg.Pool({
+        connectionString: normalizePgConnectionString(rawDbUrl),
+        ssl: { rejectUnauthorized: false },
+        max: 5,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000
+      })
+    : null;
+  let pgSchemaReady = false;
 
   let dbCache = null;
   const rawHtmlCache = new Map();
@@ -179,6 +203,23 @@ export function createStore(dataDir) {
     return next;
   }
 
+  async function ensurePgSchema() {
+    if (!pgPool || pgSchemaReady) return;
+    await pgPool.query(`
+      CREATE TABLE IF NOT EXISTS dc_state (
+        id TEXT PRIMARY KEY,
+        payload JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS dc_deck_files (
+        deck_id TEXT PRIMARY KEY,
+        html_content TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    pgSchemaReady = true;
+  }
+
   function scheduleBackgroundFlush() {
     if (disposed || flushTimer) return;
     flushTimer = setTimeout(() => {
@@ -187,7 +228,9 @@ export function createStore(dataDir) {
       withLock(async () => {
         if (disposed || !dbCache) return;
         try {
-          await fs.access(dataDir);
+          if (!usePg) {
+            await fs.access(dataDir);
+          }
           await writeDb(dbCache, { ensureDir: false });
         } catch {
           // Ignore if temp test directory was already torn down
@@ -317,6 +360,18 @@ export function createStore(dataDir) {
     if (dbCache) {
       return dbCache;
     }
+    if (usePg) {
+      await ensurePgSchema();
+      const res = await pgPool.query('SELECT payload FROM dc_state WHERE id = $1 LIMIT 1', ['main']);
+      if (res.rows.length > 0 && res.rows[0].payload) {
+        dbCache = normalizeDbShape(res.rows[0].payload);
+        return dbCache;
+      }
+      const fresh = defaultDb();
+      dbCache = fresh;
+      await writeDb(fresh, { ensureDir: false });
+      return fresh;
+    }
     try {
       const txt = await fs.readFile(dbPath, 'utf8');
       dbCache = normalizeDbShape(JSON.parse(txt));
@@ -336,6 +391,17 @@ export function createStore(dataDir) {
       flushTimer = null;
     }
     if (disposed) return;
+    if (usePg) {
+      await ensurePgSchema();
+      await pgPool.query(
+        `INSERT INTO dc_state (id, payload, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (id)
+         DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+        ['main', JSON.stringify(data)]
+      );
+      return;
+    }
     if (ensureDir) {
       await fs.mkdir(uploadsDir, { recursive: true });
     }
@@ -506,18 +572,27 @@ export function createStore(dataDir) {
   }
 
   return {
+    storageMode: usePg ? 'postgres' : 'file',
+
     async init() {
-      await fs.mkdir(uploadsDir, { recursive: true });
+      if (usePg) {
+        await ensurePgSchema();
+      } else {
+        await fs.mkdir(uploadsDir, { recursive: true });
+      }
       await readDb();
     },
 
-    dispose() {
+    async dispose() {
       disposed = true;
       if (flushTimer) {
         clearTimeout(flushTimer);
         flushTimer = null;
       }
       rawHtmlCache.clear();
+      if (pgPool) {
+        await pgPool.end().catch(() => {});
+      }
     },
 
     // --- USER & ADMIN AUTHENTICATION WITH DEVICE GUARD ---
@@ -871,7 +946,18 @@ export function createStore(dataDir) {
           createdAt: new Date().toISOString()
         };
 
-        await fs.writeFile(path.join(uploadsDir, `${id}.html`), htmlContent, 'utf8');
+        if (usePg) {
+          await ensurePgSchema();
+          await pgPool.query(
+            `INSERT INTO dc_deck_files (deck_id, html_content, updated_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT (deck_id)
+             DO UPDATE SET html_content = EXCLUDED.html_content, updated_at = NOW()`,
+            [id, htmlContent]
+          );
+        } else {
+          await fs.writeFile(path.join(uploadsDir, `${id}.html`), htmlContent, 'utf8');
+        }
         rawHtmlCache.set(id, htmlContent);
         const db = await readDb();
         db.decks.push(deck);
@@ -917,7 +1003,12 @@ export function createStore(dataDir) {
         if (db.decks.length === before) return false;
         rawHtmlCache.delete(id);
         await writeDb(db);
-        await fs.unlink(path.join(uploadsDir, `${id}.html`)).catch(() => {});
+        if (usePg) {
+          await ensurePgSchema();
+          await pgPool.query('DELETE FROM dc_deck_files WHERE deck_id = $1', [id]).catch(() => {});
+        } else {
+          await fs.unlink(path.join(uploadsDir, `${id}.html`)).catch(() => {});
+        }
         return true;
       });
     },
@@ -930,7 +1021,14 @@ export function createStore(dataDir) {
       try {
         let html = rawHtmlCache.get(id);
         if (typeof html !== 'string') {
-          html = await fs.readFile(path.join(uploadsDir, `${id}.html`), 'utf8');
+          if (usePg) {
+            await ensurePgSchema();
+            const fileRes = await pgPool.query('SELECT html_content FROM dc_deck_files WHERE deck_id = $1 LIMIT 1', [id]);
+            if (fileRes.rows.length === 0) return null;
+            html = String(fileRes.rows[0].html_content || '');
+          } else {
+            html = await fs.readFile(path.join(uploadsDir, `${id}.html`), 'utf8');
+          }
           rawHtmlCache.set(id, html);
         }
         if (countView) {

@@ -23,8 +23,8 @@ async function main() {
   server.listen(PORT, HOST, () => {
     console.log(`========================================================`);
     console.log(`  ĐềCươngPro đang chạy tại: http://${HOST}:${PORT}`);
-    console.log(`  Tài khoản Admin : admin / admin2027`);
-    console.log(`  Học sinh mẫu    : hocsinh11 / 123456`);
+    console.log(`  Lưu trữ dữ liệu : ${store.storageMode === 'postgres' ? 'Neon PostgreSQL (Vĩnh viễn)' : 'Local JSON (./data)'}`);
+    console.log(`  Tài khoản Admin : admin / ${process.env.ADMIN_PASSWORD ? '(theo ADMIN_PASSWORD)' : 'admin2027'}`);
     console.log(`========================================================`);
   });
 }
