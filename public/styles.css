@@ -2,10 +2,16 @@
    Harmonious Analogous Palette (Indigo • Ocean Sky • Botanical Jade)
    WCAG 2.2 AA+ Verified Contrast (>= 4.5:1 normal text, >= 3:1 UI boundaries, >= 44px touch targets) */
 :root {
+  color-scheme: light;
   --bg-canvas: #F4F7FE;
+  --bg-header: rgba(255, 255, 255, 0.86);
+  --bg-footer: rgba(255, 255, 255, 0.62);
   --bg-surface: rgba(255, 255, 255, 0.96);
   --bg-surface-solid: #FFFFFF;
   --bg-subtle: #ECF1FB;
+  --bg-input: #FFFFFF;
+  --bg-player-stage: #F8FAFC;
+  --bg-player-loader: rgba(248, 250, 252, 0.96);
   --bg-tint-indigo: #EEF2FF;
   --bg-tint-teal: #ECFDF5;
   --bg-tint-sky: #E0F2FE;
@@ -30,6 +36,8 @@
   --grad-harmonious: linear-gradient(135deg, #4338CA 0%, #0284C7 52%, #0D9488 100%);
   --grad-indigo: linear-gradient(135deg, #4338CA 0%, #2563EB 100%);
   --grad-soft-card: linear-gradient(180deg, rgba(14, 165, 233, 0.08) 0%, rgba(13, 148, 136, 0.04) 45%, rgba(255, 255, 255, 0) 100%);
+  --bg-checkout-confirm: rgba(13, 148, 136, 0.055);
+  --border-checkout-confirm: rgba(13, 148, 136, 0.34);
 
   --focus-ring: #4338CA;
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
@@ -41,34 +49,46 @@
 }
 
 html.dark {
-  --bg-canvas: #0A101F;
-  --bg-surface: rgba(19, 28, 49, 0.95);
-  --bg-surface-solid: #131C31;
-  --bg-subtle: #1B2845;
-  --bg-tint-indigo: rgba(99, 102, 241, 0.18);
-  --bg-tint-teal: rgba(20, 184, 166, 0.18);
-  --bg-tint-sky: rgba(14, 165, 233, 0.18);
-  --bg-tint-violet: rgba(168, 85, 247, 0.20);
+  color-scheme: dark;
+  --bg-canvas: #0B1120;
+  --bg-header: rgba(11, 17, 32, 0.88);
+  --bg-footer: rgba(13, 21, 39, 0.72);
+  --bg-surface: rgba(17, 26, 46, 0.96);
+  --bg-surface-solid: #111A2E;
+  --bg-subtle: #18243E;
+  --bg-input: #0D1527;
+  --bg-player-stage: #0E172A;
+  --bg-player-loader: rgba(14, 23, 42, 0.96);
+  --bg-tint-indigo: rgba(99, 102, 241, 0.16);
+  --bg-tint-teal: rgba(20, 184, 166, 0.15);
+  --bg-tint-sky: rgba(56, 189, 248, 0.15);
+  --bg-tint-violet: rgba(167, 139, 250, 0.16);
 
-  /* WCAG AA+ verified contrast against #131C31 and #1B2845 */
-  --text-primary: #F8FAFC;    /* 15.6:1 */
-  --text-secondary: #CBD5E1;  /* 10.9:1 */
-  --text-tertiary: #94A3B8;   /* 5.9:1 (exceeds 4.5:1 AA) */
+  /* Soft crisp WCAG AA+ dark palette (reduces glare during late-night studying) */
+  --text-primary: #F1F5F9;    /* 15.2:1 */
+  --text-secondary: #CBD5E1;  /* 11.4:1 */
+  --text-tertiary: #94A3B8;   /* 6.3:1 (exceeds 4.5:1 AA) */
 
-  --border-subtle: #2A3C63;
-  --border-strong: #435D94;
+  --border-subtle: #243452;
+  --border-strong: #3B527E;
 
   --color-indigo: #6366F1;
   --color-indigo-hover: #818CF8;
   --color-sky: #38BDF8;
-  --color-teal: #14B8A6;
-  --color-teal-hover: #2DD4BF;
+  --color-teal: #2DD4BF;
+  --color-teal-hover: #5EEAD4;
+  --color-danger: #E11D48;
+  --color-danger-hover: #BE123C;
 
-  --grad-soft-card: linear-gradient(180deg, rgba(56, 189, 248, 0.11) 0%, rgba(20, 184, 166, 0.05) 50%, rgba(19, 28, 49, 0) 100%);
+  --grad-harmonious: linear-gradient(135deg, #4F46E5 0%, #0284C7 52%, #0D9488 100%);
+  --grad-indigo: linear-gradient(135deg, #4F46E5 0%, #2563EB 100%);
+  --grad-soft-card: linear-gradient(180deg, rgba(56, 189, 248, 0.10) 0%, rgba(45, 212, 191, 0.05) 52%, rgba(17, 26, 46, 0) 100%);
+  --bg-checkout-confirm: rgba(20, 184, 166, 0.09);
+  --border-checkout-confirm: rgba(45, 212, 191, 0.36);
   --focus-ring: #38BDF8;
 
-  --shadow-soft: 0 8px 28px -6px rgba(0, 0, 0, 0.52);
-  --shadow-hover: 0 18px 40px -8px rgba(14, 165, 233, 0.26);
+  --shadow-soft: 0 1px 0 rgba(148, 163, 184, 0.06) inset, 0 12px 30px -10px rgba(2, 6, 23, 0.62);
+  --shadow-hover: 0 1px 0 rgba(148, 163, 184, 0.10) inset, 0 20px 44px -12px rgba(2, 132, 199, 0.24);
 }
 
 * {
@@ -95,6 +115,34 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+html.dark body {
+  background-image:
+    radial-gradient(at 12% 4%, rgba(79, 70, 229, 0.18) 0px, transparent 46%),
+    radial-gradient(at 88% 6%, rgba(14, 165, 233, 0.13) 0px, transparent 44%),
+    radial-gradient(at 50% 60%, rgba(13, 148, 136, 0.09) 0px, transparent 58%);
+}
+
+/* Theme-Aware Layout Chrome */
+.site-header {
+  background-color: var(--bg-header);
+  color: var(--text-primary);
+}
+.site-footer {
+  background-color: var(--bg-footer);
+  color: var(--text-tertiary);
+}
+.player-toolbar {
+  background-color: var(--bg-surface-solid);
+  color: var(--text-primary);
+}
+.player-loader {
+  background-color: var(--bg-player-loader);
+}
+.checkout-confirm-card {
+  background-color: var(--bg-checkout-confirm);
+  border: 1.5px solid var(--border-checkout-confirm);
 }
 
 .font-serif-editorial {
@@ -178,6 +226,14 @@ textarea:focus-visible,
   border-color: rgba(79, 70, 229, 0.55);
 }
 
+html.dark .card-plan-class {
+  background-image: linear-gradient(180deg, rgba(99, 102, 241, 0.12) 0%, rgba(17, 26, 46, 0) 46%);
+  border-color: rgba(129, 140, 248, 0.34);
+}
+html.dark .card-plan-class:hover {
+  border-color: rgba(129, 140, 248, 0.62);
+}
+
 .card-plan-featured {
   background-color: var(--bg-surface);
   background-image: var(--grad-soft-card);
@@ -186,6 +242,9 @@ textarea:focus-visible,
   border-radius: 22px;
   box-shadow: var(--shadow-hover);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+html.dark .card-plan-featured {
+  border-color: rgba(45, 212, 191, 0.62);
 }
 .card-plan-featured:hover {
   transform: translateY(-3px);
@@ -240,6 +299,7 @@ textarea:focus-visible,
 }
 html.dark .badge-indigo {
   color: #C7D2FE;
+  border-color: rgba(129, 140, 248, 0.34);
 }
 
 .badge-jade {
@@ -249,6 +309,7 @@ html.dark .badge-indigo {
 }
 html.dark .badge-jade {
   color: #99F6E4;
+  border-color: rgba(45, 212, 191, 0.34);
 }
 
 .badge-sky {
@@ -258,6 +319,7 @@ html.dark .badge-jade {
 }
 html.dark .badge-sky {
   color: #BAE6FD;
+  border-color: rgba(56, 189, 248, 0.34);
 }
 
 .badge-violet {
@@ -267,6 +329,7 @@ html.dark .badge-sky {
 }
 html.dark .badge-violet {
   color: #E9D5FF;
+  border-color: rgba(196, 181, 253, 0.34);
 }
 
 .badge-stone {
@@ -334,9 +397,17 @@ html.dark .badge-violet {
   color: #FFFFFF;
   box-shadow: 0 2px 8px rgba(67, 56, 202, 0.24);
 }
+html.dark .pill-btn {
+  background-color: #16223B;
+}
+html.dark .pill-btn:hover {
+  background-color: #1E2E4E;
+  border-color: rgba(129, 140, 248, 0.55);
+}
 html.dark .pill-btn[aria-pressed="true"] {
-  background-color: #6366F1;
-  border-color: #6366F1;
+  background: var(--grad-indigo);
+  border-color: rgba(129, 140, 248, 0.5);
+  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.45);
 }
 
 /* Touch-Friendly Buttons (min-height 44px per Apple HIG & UI/UX Pro Max) */
@@ -397,9 +468,15 @@ html.dark .pill-btn[aria-pressed="true"] {
   color: var(--text-primary);
   border-color: var(--border-subtle);
 }
+html.dark .btn-quiet {
+  background-color: #16223B;
+}
 .btn-quiet:hover:not(:disabled) {
   background-color: var(--bg-subtle);
   border-color: var(--border-strong);
+}
+html.dark .btn-quiet:hover:not(:disabled) {
+  background-color: #1E2E4E;
 }
 
 /* Form Inputs (>= 44px height) */
@@ -409,7 +486,7 @@ html.dark .pill-btn[aria-pressed="true"] {
   padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface-solid);
+  background-color: var(--bg-input);
   color: var(--text-primary);
   font-family: inherit;
   font-size: 0.9375rem;
@@ -422,6 +499,10 @@ html.dark .pill-btn[aria-pressed="true"] {
 .input-ui:focus {
   border-color: var(--color-indigo);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+html.dark .input-ui:focus {
+  border-color: var(--color-sky);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
 }
 .input-ui[aria-invalid="true"] {
   border-color: var(--color-danger);
@@ -501,6 +582,9 @@ html.dark .pill-btn[aria-pressed="true"] {
   padding: 14px;
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
+html.dark .modal-layer {
+  background-color: rgba(3, 7, 18, 0.78);
+}
 .modal-layer.hidden {
   display: none !important;
 }
@@ -530,6 +614,7 @@ html.dark .pill-btn[aria-pressed="true"] {
   contain: layout paint style;
 }
 .player-stage {
+  background-color: var(--bg-player-stage);
   contain: strict;
 }
 .player-modal-layer.is-fullscreen {

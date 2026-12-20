@@ -38,6 +38,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.doesNotMatch(html, /Làm thử miễn phí mọi đề/, 'Trust badge must not say Làm thử miễn phí mọi đề');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
+    assert.match(html, /darkMode\s*:\s*['"]class['"]/, 'Tailwind CDN must use darkMode: class so toggle updates all dark:* utilities');
+    assert.match(html, /decuong_theme_v3/, 'Head script must restore saved dark theme synchronously before paint to prevent white flash');
     assert.match(html, /15\.000đ/);
     assert.match(html, /30\.000đ/);
     assert.match(html, /2\s*tháng/i);
@@ -46,6 +48,10 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
 
     const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
     assert.match(cssText, /--grad-harmonious:/);
+    assert.match(cssText, /color-scheme:\s*dark/, 'Dark mode must set color-scheme: dark for native controls and scrollbars');
+    assert.match(cssText, /\.site-header\b/, 'Header must use CSS variable surface instead of hardcoded bg-white');
+    assert.match(cssText, /\.site-footer\b/, 'Footer must use CSS variable surface instead of hardcoded bg-white');
+    assert.match(cssText, /\.player-toolbar\b/, 'Player toolbar must use CSS variable surface');
     assert.match(cssText, /prefers-reduced-motion/);
     assert.doesNotMatch(cssText, /background-attachment:\s*fixed/i, 'Must avoid background-attachment: fixed to prevent scroll/modal repaint lag');
     assert.equal(EMOJI_RE.test(cssText), false, 'styles.css must contain zero emojis');
