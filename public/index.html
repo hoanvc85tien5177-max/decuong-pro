@@ -976,6 +976,47 @@
     </div>
   </div>
 
+  <!-- MODAL 8: ADMIN EDIT STUDENT ACCOUNT & PASSWORD -->
+  <div id="editUserModal" class="modal-layer hidden !z-[76]" data-backdrop-dismiss="true" role="dialog" aria-modal="true" aria-labelledby="editUserModalTitle">
+    <div class="modal-panel card-editorial w-full max-w-md p-6 sm:p-7 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-indigo">Quản trị tài khoản</span>
+          <h3 id="editUserModalTitle" class="text-lg font-bold mt-1.5">Đổi tài khoản / mật khẩu học viên</h3>
+          <p id="editUserModalMeta" class="text-xs text-secondary font-mono-num mt-0.5">@username</p>
+        </div>
+        <button type="button" id="btnCloseEditUser" class="btn-ui btn-quiet !px-3 text-xs" aria-label="Đóng hộp thoại đổi tài khoản">Đóng</button>
+      </div>
+
+      <form id="editUserForm" class="space-y-4" novalidate>
+        <input type="hidden" id="editUserId">
+        <div>
+          <label for="editUserDisplayName" class="block text-xs font-semibold text-secondary mb-1.5">Họ và tên hiển thị</label>
+          <input id="editUserDisplayName" type="text" class="input-ui" placeholder="Nhập họ tên học viên">
+        </div>
+        <div>
+          <label for="editUserUsername" class="block text-xs font-semibold text-secondary mb-1.5">Tên đăng nhập mới *</label>
+          <input id="editUserUsername" type="text" required class="input-ui font-mono-num" placeholder="VD: minh11a2" aria-describedby="editUserErrorMsg">
+        </div>
+        <div>
+          <label for="editUserPassword" class="block text-xs font-semibold text-secondary mb-1.5">Mật khẩu mới (tối thiểu 4 ký tự)</label>
+          <div class="password-field-wrap">
+            <input id="editUserPassword" type="password" autocomplete="new-password" class="input-ui" placeholder="Để trống nếu giữ nguyên mật khẩu cũ" aria-describedby="editUserErrorMsg">
+            <button type="button" class="btn-pw-toggle" data-target="editUserPassword" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <svg class="w-4 h-4 icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-4 h-4 icon-eye-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="editUserErrorMsg" class="text-xs font-semibold text-red-600 dark:text-red-400 hidden" role="alert"></p>
+        <div class="flex items-center justify-end gap-2.5 pt-1">
+          <button type="button" id="btnCancelEditUser" class="btn-ui btn-quiet !px-4 text-xs">Hủy bỏ</button>
+          <button type="submit" id="btnSubmitEditUser" class="btn-ui btn-harmonious !px-5 text-xs">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toastRegion" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-[85] max-w-sm px-4 py-3 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200" style="background: var(--grad-harmonious);"></div>
 

@@ -1199,6 +1199,9 @@ function renderAdminDashboard() {
                   <button type="button" class="btn-grant-user btn-ui btn-harmonious !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_30k">
                     + Gói 30k + Ngoài
                   </button>
+                  <button type="button" class="btn-edit-user btn-ui btn-quiet !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-dname="${escapeHtml(u.displayName || '')}">
+                    Đổi TK / MK
+                  </button>
                   ${lockActionBtn}
                 </div>
               </div>`;
@@ -1252,6 +1255,21 @@ function renderAdminDashboard() {
       });
       showToast(`Đã khóa tài khoản @${b.dataset.uname}`);
       await refreshAdminDashboard();
+    });
+  });
+
+  usersWrap.querySelectorAll('.btn-edit-user').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.getElementById('editUserId').value = b.dataset.uid;
+      document.getElementById('editUserUsername').value = b.dataset.uname || '';
+      document.getElementById('editUserDisplayName').value = b.dataset.dname || '';
+      document.getElementById('editUserPassword').value = '';
+      document.getElementById('editUserModalMeta').textContent = `Đang chỉnh sửa: @${b.dataset.uname}`;
+      clearInlineError(document.getElementById('editUserErrorMsg'), [
+        document.getElementById('editUserUsername'),
+        document.getElementById('editUserPassword')
+      ]);
+      showModal('editUserModal', 'editUserUsername');
     });
   });
 
@@ -1345,7 +1363,7 @@ function renderAdminDashboard() {
               <strong class="font-mono-num">@${escapeHtml(lg.username || '')}</strong>
               <span class="text-tertiary font-mono-num">${formatDateVi(lg.createdAt)}</span>
             </div>
-            <div class="${lg.type === 'admin_unlock' ? 'text-teal-700 dark:text-teal-300' : 'text-red-600 dark:text-red-400'} font-semibold">${escapeHtml(lg.reason)}</div>
+            <div class="${lg.type === 'admin_unlock' ? 'text-teal-700 dark:text-teal-300' : lg.type === 'admin_edit_credentials' ? 'text-indigo-700 dark:text-sky-300' : 'text-red-600 dark:text-red-400'} font-semibold">${escapeHtml(lg.reason)}</div>
             ${lg.devicesSummary?.length ? `<div class="text-tertiary font-mono-num">${escapeHtml(lg.devicesSummary.join(' · '))}</div>` : ''}
           </div>`
           )
@@ -1534,10 +1552,62 @@ function bindEvents() {
     });
   });
 
-  // Confirm & Locked Alert Dialog Buttons
+  // Confirm & Locked Alert & Edit User Dialog Buttons
   document.getElementById('btnConfirmCancel').addEventListener('click', () => resolveConfirm(false));
   document.getElementById('btnConfirmAccept').addEventListener('click', () => resolveConfirm(true));
   document.getElementById('btnCloseLockedAlert').addEventListener('click', () => hideModal('lockedAlertModal'));
+  document.getElementById('btnCloseEditUser').addEventListener('click', () => hideModal('editUserModal'));
+  document.getElementById('btnCancelEditUser').addEventListener('click', () => hideModal('editUserModal'));
+
+  ['editUserUsername', 'editUserPassword'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearInlineError(document.getElementById('editUserErrorMsg'), [
+        document.getElementById('editUserUsername'),
+        document.getElementById('editUserPassword')
+      ]);
+    });
+  });
+
+  document.getElementById('editUserForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const uid = document.getElementById('editUserId').value;
+    const uEl = document.getElementById('editUserUsername');
+    const dEl = document.getElementById('editUserDisplayName');
+    const pEl = document.getElementById('editUserPassword');
+    const errEl = document.getElementById('editUserErrorMsg');
+
+    const username = uEl.value.trim();
+    const displayName = dEl.value.trim();
+    const password = pEl.value;
+
+    if (username.length < 3) {
+      showInlineError(errEl, [uEl], 'Tên đăng nhập cần tối thiểu 3 ký tự');
+      uEl.focus();
+      return;
+    }
+    if (password && password.length < 4) {
+      showInlineError(errEl, [pEl], 'Mật khẩu mới cần tối thiểu 4 ký tự (hoặc để trống)');
+      pEl.focus();
+      return;
+    }
+
+    withBusyButton(document.getElementById('btnSubmitEditUser'), 'Đang lưu...', async () => {
+      const payload = { username, displayName };
+      if (password) payload.password = password;
+      const res = await adminFetch(`/api/admin/users/${encodeURIComponent(uid)}/credentials`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        showInlineError(errEl, [uEl, password ? pEl : null], out.error || 'Không thể cập nhật tài khoản');
+        return;
+      }
+      hideModal('editUserModal');
+      showToast(`Đã cập nhật tài khoản @${out.user.username}${password ? ' và mật khẩu mới' : ''}!`);
+      await refreshAdminDashboard();
+    });
+  });
 
   // Backdrop click dismissal on eligible modals
   document.querySelectorAll('.modal-layer[data-backdrop-dismiss="true"]').forEach((layer) => {

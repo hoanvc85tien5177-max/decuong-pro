@@ -348,7 +348,7 @@ export async function createAppServer({ dataDir, publicDir }) {
           }
         }
 
-        const userActionMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_-]+)\/(grant|lock|unlock)$/);
+        const userActionMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_-]+)\/(grant|lock|unlock|credentials)$/);
         if (userActionMatch && method === 'POST') {
           const [, targetUserId, action] = userActionMatch;
           const body = await readJsonBody(req);
@@ -367,6 +367,11 @@ export async function createAppServer({ dataDir, publicDir }) {
               resetDevices: body.resetDevices !== false
             });
             if (!user) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài khoản' });
+            return sendJson(res, 200, { ok: true, user });
+          }
+          if (action === 'credentials') {
+            const user = await store.updateUserCredentials(targetUserId, body);
+            if (!user) return sendJson(res, 404, { ok: false, error: 'Không tìm thấy tài khoản học viên' });
             return sendJson(res, 200, { ok: true, user });
           }
         }

@@ -842,6 +842,71 @@ export function createStore(dataDir, options = {}) {
       });
     },
 
+    async updateUserCredentials(userId, input = {}) {
+      if (!SAFE_ID_RE.test(String(userId))) return null;
+      return withLock(async () => {
+        const db = await readDb();
+        const user = db.users.find((u) => u.id === userId && u.role !== 'admin');
+        if (!user) return null;
+
+        const changes = [];
+        const oldUsername = user.username;
+
+        if (input.username !== undefined && String(input.username).trim() !== '') {
+          const nextUsername = normalizeUsername(input.username);
+          if (!USERNAME_RE.test(nextUsername)) {
+            throw new Error('Tên đăng nhập cần từ 3–32 ký tự (chữ thường, số, dấu chấm hoặc gạch dưới)');
+          }
+          if (db.users.some((u) => u.id !== user.id && u.username === nextUsername)) {
+            throw new Error('Tên đăng nhập này đã có tài khoản khác sử dụng');
+          }
+          if (nextUsername !== user.username) {
+            user.username = nextUsername;
+            for (const o of db.orders || []) {
+              if (o.userId === user.id || o.username === oldUsername) {
+                o.username = nextUsername;
+              }
+            }
+            changes.push(`tên đăng nhập (@${oldUsername} -> @${nextUsername})`);
+          }
+        }
+
+        if (input.displayName !== undefined) {
+          const nextDisplay = String(input.displayName).trim();
+          if (nextDisplay && nextDisplay !== user.displayName) {
+            user.displayName = nextDisplay;
+            changes.push('họ tên hiển thị');
+          }
+        }
+
+        if (input.password !== undefined && String(input.password) !== '') {
+          const nextPass = String(input.password);
+          if (nextPass.length < 4) {
+            throw new Error('Mật khẩu mới cần ít nhất 4 ký tự');
+          }
+          user.passwordHash = hashPassword(nextPass);
+          changes.push('mật khẩu');
+        }
+
+        if (changes.length === 0) {
+          throw new Error('Chưa có thay đổi nào để lưu');
+        }
+
+        appendSecurityLog(db, {
+          type: 'admin_edit_credentials',
+          userId: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          reason: `Admin đã cập nhật ${changes.join(', ')} cho @${user.username}`,
+          deviceCount: (user.devices || []).length,
+          devicesSummary: []
+        });
+
+        await writeDb(db);
+        return sanitizeUser(user);
+      });
+    },
+
     async runSecurityScan({ nowMs = Date.now() } = {}) {
       return withLock(async () => {
         const db = await readDb();

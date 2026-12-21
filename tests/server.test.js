@@ -203,6 +203,34 @@ test('HTTP server authenticates Admin & Student accounts and activates student a
     const { entry } = await admCodeRes.json();
     assert.match(entry.code, /^G15-[A-F0-9]{10}$/);
     assert.equal(entry.maxDevices, 1);
+
+    // Non-admin cannot change another user's credentials (401)
+    const stuTryEdit = await fetch(`${ctx.baseUrl}/api/admin/users/${stuReg.user.id}/credentials`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${stuToken}` },
+      body: JSON.stringify({ username: 'hackedname', password: 'hackedpass' })
+    });
+    assert.equal(stuTryEdit.status, 401);
+
+    // Admin updates student's username + password via API -> old fails, new succeeds
+    const admEditRes = await fetch(`${ctx.baseUrl}/api/admin/users/${stuReg.user.id}/credentials`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ username: 'ngocanh_vip', password: 'newpass2027', displayName: 'Ngọc Ánh VIP' })
+    });
+    assert.equal(admEditRes.status, 200);
+    const oldLoginRes = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'ngocanh11', password: '123456' })
+    });
+    assert.equal(oldLoginRes.status, 401);
+    const newLoginRes = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'ngocanh_vip', password: 'newpass2027' })
+    });
+    assert.equal(newLoginRes.status, 200);
   } finally {
     await ctx.close();
   }

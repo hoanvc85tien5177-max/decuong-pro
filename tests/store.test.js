@@ -174,3 +174,50 @@ test('never seeds public demo codes LOP11-15K or FULL11-30K, purges them on init
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('admin updates a student username, displayName, and password without affecting other users or leaking password in logs', async () => {
+  const { store, dir } = await makeTempStore();
+  try {
+    const stu1 = await store.registerUser({ username: 'oldname1', password: 'oldpass1', displayName: 'Tên Cũ' });
+    await store.registerUser({ username: 'takenuser', password: 'password2', displayName: 'Người Khác' });
+    const ord = await store.createOrder({ userId: stu1.user.id, planId: 'plan_15k', grade: 'Lớp 11', buyerContact: '0909123456' });
+
+    // Reject duplicate username
+    await assert.rejects(() =>
+      store.updateUserCredentials(stu1.user.id, { username: 'takenuser' })
+    );
+
+    // Reject short password
+    await assert.rejects(() =>
+      store.updateUserCredentials(stu1.user.id, { password: '123' })
+    );
+
+    // Update username, displayName, and password cleanly
+    const updated = await store.updateUserCredentials(stu1.user.id, {
+      username: 'NewName_11',
+      displayName: 'Tên Mới',
+      password: 'newpassword99'
+    });
+    assert.equal(updated.username, 'newname_11');
+    assert.equal(updated.displayName, 'Tên Mới');
+    assert.equal(updated.passwordHash, undefined);
+
+    // Old credentials fail; new credentials succeed
+    assert.equal((await store.loginUser('oldname1', 'oldpass1')).ok, false);
+    assert.equal((await store.loginUser('newname_11', 'oldpass1')).ok, false);
+    assert.equal((await store.loginUser('newname_11', 'newpassword99')).ok, true);
+
+    // Linked order username also updated & password never appears in securityLogs
+    const orders = await store.listUserOrders(stu1.user.id);
+    assert.equal(orders.find((o) => o.id === ord.id)?.username, 'newname_11');
+    const dash = await store.getAdminDashboard();
+    assert.ok(dash.securityLogs.some((l) => l.type === 'admin_edit_credentials'));
+    assert.ok(!JSON.stringify(dash.securityLogs).includes('newpassword99'), 'Must never log plaintext password');
+
+    // Cannot target admin accounts via student credential editor
+    const adminRec = dash.users.find((u) => u.role === 'admin');
+    assert.equal(await store.updateUserCredentials(adminRec.id, { username: 'hijack' }), null);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

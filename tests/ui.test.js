@@ -41,6 +41,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.doesNotMatch(html, /LOP11-15K|FULL11-30K/, 'UI must never display hardcoded public promo codes');
     assert.match(html, /id="adminCreateCodeForm"/, 'Admin Studio must include form to generate private activation codes');
     assert.match(html, /id="admCodesList"/, 'Admin Studio must list and manage created activation codes');
+    assert.match(html, /id="editUserModal"/, 'Admin Studio must include modal to edit user username/password');
+    assert.match(html, /id="editUserForm"/, 'Admin Studio must include edit user credentials form');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /darkMode\s*:\s*['"]class['"]/, 'Tailwind CDN must use darkMode: class so toggle updates all dark:* utilities');
