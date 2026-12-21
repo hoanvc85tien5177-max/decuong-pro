@@ -177,6 +177,32 @@ test('HTTP server authenticates Admin & Student accounts and activates student a
       }
     });
     assert.equal(notModifiedRes.status, 304, 'Repeat deck open with matching ETag must return 304 Not Modified');
+
+    // Anonymous user cannot redeem activation codes without logging in first
+    const anonActivate = await fetch(`${ctx.baseUrl}/api/subscriptions/activate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: 'LOP11-15K' })
+    });
+    assert.equal(anonActivate.status, 401, 'Activation endpoint must require a logged-in account');
+
+    // Admin creates a single-use random code via API; non-admin cannot create codes
+    const stuTryCreateCode = await fetch(`${ctx.baseUrl}/api/admin/subscriptions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${stuToken}` },
+      body: JSON.stringify({ planId: 'plan_30k', grade: 'Lớp 11' })
+    });
+    assert.equal(stuTryCreateCode.status, 401);
+
+    const admCodeRes = await fetch(`${ctx.baseUrl}/api/admin/subscriptions`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ planId: 'plan_15k', grade: 'Lớp 10', note: 'Test Khach' })
+    });
+    assert.equal(admCodeRes.status, 201);
+    const { entry } = await admCodeRes.json();
+    assert.match(entry.code, /^G15-[A-F0-9]{10}$/);
+    assert.equal(entry.maxDevices, 1);
   } finally {
     await ctx.close();
   }

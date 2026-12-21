@@ -477,7 +477,7 @@
           Có mã kích hoạt / mã quà tặng từ Admin? Nhập để gắn vĩnh viễn vào tài khoản này:
         </label>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="accRedeemInput" type="text" required class="input-ui font-mono-num uppercase text-xs" placeholder="VD: LOP11-15K hoặc FULL11-30K">
+          <input id="accRedeemInput" type="text" required class="input-ui font-mono-num uppercase text-xs" placeholder="Nhập mã kích hoạt riêng do Admin cấp">
           <button type="submit" id="btnSubmitAccRedeem" class="btn-ui btn-indigo !px-4 text-xs shrink-0">Kích hoạt vào tài khoản</button>
         </div>
       </form>
@@ -592,7 +592,7 @@
               Hoặc nếu bạn đã có sẵn mã kích hoạt nhanh, nhập tại đây để gắn vào tài khoản:
             </label>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="unlockCodeInput" type="text" required class="input-ui font-mono-num uppercase text-xs font-semibold" placeholder="VD: LOP11-15K hoặc FULL11-30K" aria-describedby="unlockErrorMsg">
+              <input id="unlockCodeInput" type="text" required class="input-ui font-mono-num uppercase text-xs font-semibold" placeholder="Nhập mã kích hoạt riêng do Admin cấp" aria-describedby="unlockErrorMsg">
               <button type="submit" id="btnSubmitCodeModal" class="btn-ui btn-indigo !px-4 text-xs shrink-0">Kích hoạt ngay</button>
             </div>
             <p id="unlockErrorMsg" class="text-xs font-semibold text-red-600 dark:text-red-400 hidden" role="alert"></p>
@@ -742,6 +742,49 @@
           <div class="lg:col-span-7 space-y-3">
             <h4 class="font-bold text-sm">Danh sách Tài khoản Học viên (Kích hoạt thủ công 1 chạm)</h4>
             <div id="admUsersList" class="space-y-2.5"></div>
+          </div>
+
+          <div class="lg:col-span-12 pt-5 border-t border-hairline space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-sm">Tạo &amp; Quản Lý Mã Kích Hoạt Riêng (Chỉ Admin tạo được)</h4>
+                <p class="text-xs text-secondary mt-0.5">Mặc định mỗi mã chỉ dùng được <strong>1 lượt duy nhất</strong> cho 1 tài khoản. Không còn bất kỳ mã mẫu công khai nào trên hệ thống.</p>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold badge-indigo font-mono-num" id="admCodesCountBadge">0 mã</span>
+            </div>
+
+            <form id="adminCreateCodeForm" class="bg-subtle p-4 rounded-2xl border border-hairline grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div class="lg:col-span-3">
+                <label for="admCodePlan" class="block text-xs font-semibold text-secondary mb-1">Gói áp dụng</label>
+                <select id="admCodePlan" class="input-ui !min-h-[42px] text-xs font-medium">
+                  <option value="plan_15k">Gói Theo Lớp (15k / 2 tháng)</option>
+                  <option value="plan_30k">Gói Lớp + Ngoài (30k / 2 tháng)</option>
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <label for="admCodeGrade" class="block text-xs font-semibold text-secondary mb-1">Khối lớp</label>
+                <select id="admCodeGrade" class="input-ui !min-h-[42px] text-xs font-medium">
+                  <option value="Lớp 10">Lớp 10</option>
+                  <option value="Lớp 11" selected>Lớp 11</option>
+                  <option value="Lớp 12">Lớp 12</option>
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <label for="admCodeMaxUses" class="block text-xs font-semibold text-secondary mb-1">Số lượt dùng</label>
+                <input id="admCodeMaxUses" type="number" min="1" max="200" value="1" class="input-ui !min-h-[42px] text-xs font-mono-num">
+              </div>
+              <div class="lg:col-span-3">
+                <label for="admCodeNote" class="block text-xs font-semibold text-secondary mb-1">Ghi chú (tên học sinh...)</label>
+                <input id="admCodeNote" type="text" class="input-ui !min-h-[42px] text-xs" placeholder="VD: Bạn Minh 11A2">
+              </div>
+              <div class="lg:col-span-2">
+                <button type="submit" id="btnCreateAdminCode" class="btn-ui btn-harmonious !min-h-[42px] w-full !px-3 text-xs">
+                  Tạo mã ngẫu nhiên
+                </button>
+              </div>
+            </form>
+
+            <div id="admCodesList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
           </div>
         </div>
 

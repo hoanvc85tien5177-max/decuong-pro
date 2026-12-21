@@ -140,21 +140,5 @@ export async function seedInitialDecksIfEmpty(store, sampleList = DEFAULT_DESKTO
     // Already exists
   }
 
-  // Seed 2 optional gift/promo codes (2 months = 60 days)
-  await store.createSubscriptionCode({
-    code: 'LOP11-15K',
-    planId: 'plan_15k',
-    grade: 'Lớp 11',
-    maxDevices: 5,
-    note: 'Mã mẫu kích hoạt Gói Theo Lớp 15k vào tài khoản'
-  });
-  await store.createSubscriptionCode({
-    code: 'FULL11-30K',
-    planId: 'plan_30k',
-    grade: 'Lớp 11',
-    maxDevices: 5,
-    note: 'Mã mẫu kích hoạt Gói Lớp 11 + Tài Liệu Ngoài 30k vào tài khoản'
-  });
-
   return { seeded };
 }

@@ -15,6 +15,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-acc-ui-'));
   const { server, store } = await createAppServer({ dataDir, publicDir: PUBLIC_DIR });
   await seedInitialDecksIfEmpty(store);
+  const seededDash = await store.getAdminDashboard();
+  assert.equal(seededDash.subscriptionCodes.length, 0, 'seedInitialDecksIfEmpty must never seed public activation codes');
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -36,6 +38,9 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /id="btnDownloadQrImg"/, 'Must keep payment QR image download button in checkout modal');
     assert.match(html, /Làm thử miễn phí một số đề/, 'Trust badge must say Làm thử miễn phí một số đề');
     assert.doesNotMatch(html, /Làm thử miễn phí mọi đề/, 'Trust badge must not say Làm thử miễn phí mọi đề');
+    assert.doesNotMatch(html, /LOP11-15K|FULL11-30K/, 'UI must never display hardcoded public promo codes');
+    assert.match(html, /id="adminCreateCodeForm"/, 'Admin Studio must include form to generate private activation codes');
+    assert.match(html, /id="admCodesList"/, 'Admin Studio must list and manage created activation codes');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /darkMode\s*:\s*['"]class['"]/, 'Tailwind CDN must use darkMode: class so toggle updates all dark:* utilities');

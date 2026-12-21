@@ -119,3 +119,54 @@ test('logged-in student redeeming a gift/promo code binds the 2-month plan perma
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('never seeds public demo codes LOP11-15K or FULL11-30K, purges them on init, and defaults new Admin codes to 1 random use', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'decuong-nocode-'));
+  try {
+    // Simulate legacy DB containing leaked public demo codes
+    const legacyDb = {
+      settings: { planClassPrice: 15000, planExtraPrice: 30000 },
+      users: [],
+      decks: [],
+      orders: [],
+      securityLogs: [],
+      subscriptionCodes: [
+        { id: 's1', code: 'LOP11-15K', planId: 'plan_15k', grade: 'Lớp 11', maxDevices: 5, usedDevices: 0 },
+        { id: 's2', code: 'FULL11-30K', planId: 'plan_30k', grade: 'Lớp 11', maxDevices: 5, usedDevices: 0 }
+      ]
+    };
+    await fs.writeFile(path.join(dir, 'db.json'), JSON.stringify(legacyDb), 'utf8');
+
+    const store = createStore(dir);
+    await store.init();
+
+    // Legacy demo codes must be purged automatically and unusable
+    const dash = await store.getAdminDashboard();
+    assert.equal(dash.subscriptionCodes.length, 0, 'Legacy demo codes must be purged on startup');
+
+    const reg = await store.registerUser({ username: 'hacker', password: 'password', displayName: 'Hacker' });
+    assert.equal((await store.activateSubscription('LOP11-15K', { userId: reg.user.id })).valid, false);
+    assert.equal((await store.activateSubscription('FULL11-30K', { userId: reg.user.id })).valid, false);
+
+    // Admin cannot accidentally create legacy public demo codes
+    await assert.rejects(() => store.createSubscriptionCode({ code: 'LOP11-15K', planId: 'plan_15k', grade: 'Lớp 11' }));
+    await assert.rejects(() => store.createSubscriptionCode({ code: 'FULL11-30K', planId: 'plan_30k', grade: 'Lớp 11' }));
+
+    // Auto-generated Admin code must be unpredictable (>= 12 chars) and single-use by default (maxDevices = 1)
+    const created = await store.createSubscriptionCode({ planId: 'plan_30k', grade: 'Lớp 11', note: 'Khach Minh' });
+    assert.match(created.code, /^G30-[A-F0-9]{10}$/);
+    assert.equal(created.maxDevices, 1, 'Admin activation code must default to 1 single use');
+
+    const okFirst = await store.activateSubscription(created.code, { userId: reg.user.id });
+    assert.equal(okFirst.valid, true);
+
+    const reg2 = await store.registerUser({ username: 'friend2', password: 'password', displayName: 'Friend 2' });
+    const blockedSecond = await store.activateSubscription(created.code, { userId: reg2.user.id });
+    assert.equal(blockedSecond.valid, false, 'Single-use code must be rejected on second account');
+
+    const dashAfter = await store.getAdminDashboard();
+    assert.deepEqual(dashAfter.subscriptionCodes[0].usedBy, ['hacker']);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

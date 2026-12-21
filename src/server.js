@@ -222,8 +222,14 @@ export async function createAppServer({ dataDir, publicDir }) {
       if (method === 'POST' && pathname === '/api/subscriptions/activate') {
         const body = await readJsonBody(req);
         const currentUser = await store.getUserByToken(extractBearerToken(req));
+        if (!currentUser) {
+          return sendJson(res, 401, {
+            ok: false,
+            error: 'Vui lòng đăng nhập tài khoản trước khi nhập mã kích hoạt từ Admin'
+          });
+        }
         const result = await store.activateSubscription(body.code, {
-          userId: currentUser ? currentUser.id : null
+          userId: currentUser.id
         });
         if (!result.valid) {
           return sendJson(res, 400, { ok: false, error: result.reason || 'Mã gói chưa chính xác' });

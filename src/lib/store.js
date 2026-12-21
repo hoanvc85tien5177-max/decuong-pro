@@ -19,6 +19,7 @@ const SAFE_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
 const USERNAME_RE = /^[a-z0-9._@-]{3,32}$/;
 const TWO_MONTHS_DAYS = 60;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const LEGACY_DEMO_CODES = new Set(['LOP11-15K', 'FULL11-30K']);
 
 function normalizeCode(raw = '') {
   return String(raw).trim().toUpperCase();
@@ -350,7 +351,17 @@ export function createStore(dataDir, options = {}) {
           };
         })
       : [];
-    db.subscriptionCodes = Array.isArray(db.subscriptionCodes) ? db.subscriptionCodes : [];
+    const rawCodes = Array.isArray(db.subscriptionCodes) ? db.subscriptionCodes : [];
+    const cleanedCodes = rawCodes
+      .filter((c) => c && c.code && !LEGACY_DEMO_CODES.has(normalizeCode(c.code)))
+      .map((c) => ({
+        ...c,
+        usedBy: Array.isArray(c.usedBy) ? c.usedBy : []
+      }));
+    if (cleanedCodes.length !== rawCodes.length) {
+      db._legacyCodesPurged = true;
+    }
+    db.subscriptionCodes = cleanedCodes;
     db.orders = Array.isArray(db.orders) ? db.orders : [];
     db.securityLogs = Array.isArray(db.securityLogs) ? db.securityLogs : [];
     return db;
@@ -580,7 +591,11 @@ export function createStore(dataDir, options = {}) {
       } else {
         await fs.mkdir(uploadsDir, { recursive: true });
       }
-      await readDb();
+      const db = await readDb();
+      if (db._legacyCodesPurged) {
+        delete db._legacyCodesPurged;
+        await writeDb(db, { ensureDir: !usePg });
+      }
     },
 
     async dispose() {
@@ -1041,15 +1056,29 @@ export function createStore(dataDir, options = {}) {
       }
     },
 
-    // --- GIFT / PROMO SUBSCRIPTION CODES ---
+    // --- ADMIN-ONLY ACTIVATION CODES ---
     async createSubscriptionCode(options = {}) {
       return withLock(async () => {
         const db = await readDb();
         const plan = getPlanInfo(options.planId, db.settings);
         const grade = String(options.grade || 'Lớp 11').trim();
         const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
-        const code = normalizeCode(options.code || `${prefix}-${crypto.randomBytes(3).toString('hex')}`);
-        const maxDevices = options.maxDevices !== undefined && options.maxDevices !== null ? Math.max(1, Number(options.maxDevices)) : 3;
+        const customRaw = String(options.code || '').replace(/\s+/g, '').trim();
+        const code = customRaw
+          ? normalizeCode(customRaw)
+          : `${prefix}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+
+        if (LEGACY_DEMO_CODES.has(code)) {
+          throw new Error('Không được sử dụng mã mẫu công khai cũ. Vui lòng để trống để hệ thống tạo mã ngẫu nhiên.');
+        }
+        if (code.length < 6 || !/^[A-Z0-9_-]{6,32}$/.test(code)) {
+          throw new Error('Mã kích hoạt tùy chỉnh cần dài 6–32 ký tự (chỉ gồm chữ in hoa, số, dấu gạch ngang).');
+        }
+
+        const maxDevices =
+          options.maxDevices !== undefined && options.maxDevices !== null && options.maxDevices !== ''
+            ? Math.max(1, Math.min(200, Math.round(Number(options.maxDevices))))
+            : 1;
         const durationDays = Math.max(1, Number(options.durationDays || plan.durationDays || TWO_MONTHS_DAYS));
 
         const entry = {
@@ -1062,6 +1091,7 @@ export function createStore(dataDir, options = {}) {
           durationDays,
           maxDevices,
           usedDevices: 0,
+          usedBy: [],
           activatedAt: null,
           expiresAt: null,
           note: String(options.note || '').trim(),
@@ -1089,9 +1119,9 @@ export function createStore(dataDir, options = {}) {
 
     async activateSubscription(rawCode, { userId = null, nowMs = Date.now() } = {}) {
       return withLock(async () => {
-        const code = normalizeCode(rawCode);
-        if (!code) {
-          return { valid: false, reason: 'Vui lòng nhập mã kích hoạt gói' };
+        const code = normalizeCode(rawCode).replace(/\s+/g, '');
+        if (!code || LEGACY_DEMO_CODES.has(code)) {
+          return { valid: false, reason: 'Mã kích hoạt không tồn tại hoặc chưa chính xác' };
         }
         const db = await readDb();
         const entry = db.subscriptionCodes.find((c) => c.code === code);
@@ -1107,12 +1137,6 @@ export function createStore(dataDir, options = {}) {
           return { valid: false, reason: 'Mã gói này đã được sử dụng hết số lượt cho phép' };
         }
 
-        if (!entry.activatedAt || !entry.expiresAt) {
-          entry.activatedAt = new Date(nowMs).toISOString();
-          entry.expiresAt = new Date(nowMs + entry.durationDays * 24 * 60 * 60 * 1000).toISOString();
-        }
-        entry.usedDevices = (entry.usedDevices || 0) + 1;
-
         let updatedUser = null;
         if (userId) {
           const user = db.users.find((u) => u.id === userId);
@@ -1126,9 +1150,19 @@ export function createStore(dataDir, options = {}) {
               nowMs,
               source: `code_${entry.code}`
             });
+            entry.usedBy = Array.isArray(entry.usedBy) ? entry.usedBy : [];
+            if (!entry.usedBy.includes(user.username)) {
+              entry.usedBy.push(user.username);
+            }
             updatedUser = sanitizeUser(user, nowMs);
           }
         }
+
+        if (!entry.activatedAt || !entry.expiresAt) {
+          entry.activatedAt = new Date(nowMs).toISOString();
+          entry.expiresAt = new Date(nowMs + entry.durationDays * 24 * 60 * 60 * 1000).toISOString();
+        }
+        entry.usedDevices = (entry.usedDevices || 0) + 1;
 
         await writeDb(db);
 
@@ -1289,7 +1323,7 @@ export function createStore(dataDir, options = {}) {
         }
 
         const prefix = plan.planId === 'plan_30k' ? 'G30' : 'G15';
-        const generatedCode = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const generatedCode = `${prefix}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
         if (!accountActivated) {
           db.subscriptionCodes.unshift({
             id: makeId('sub'),
@@ -1299,8 +1333,9 @@ export function createStore(dataDir, options = {}) {
             grade: order.grade || 'Lớp 11',
             includesExtra: plan.includesExtra,
             durationDays: plan.durationDays,
-            maxDevices: 3,
+            maxDevices: 1,
             usedDevices: 0,
+            usedBy: [],
             activatedAt: null,
             expiresAt: null,
             note: `Đơn #${order.id.slice(-5).toUpperCase()} - ${order.buyerName}`,

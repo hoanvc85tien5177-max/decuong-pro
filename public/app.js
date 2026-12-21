@@ -1351,6 +1351,59 @@ function renderAdminDashboard() {
           )
           .join('');
 
+  // Render Admin-Only Private Activation Codes
+  const codes = d.subscriptionCodes || [];
+  const codesBadge = document.getElementById('admCodesCountBadge');
+  if (codesBadge) codesBadge.textContent = `${codes.length} mã`;
+  const codesWrap = document.getElementById('admCodesList');
+  if (codesWrap) {
+    codesWrap.innerHTML =
+      codes.length === 0
+        ? '<div class="md:col-span-2 bg-subtle p-4 rounded-xl border border-hairline text-xs text-tertiary">Chưa có mã kích hoạt riêng nào. Bấm "Tạo mã ngẫu nhiên" phía trên khi bạn muốn cấp mã cho học viên.</div>'
+        : codes
+            .map((c) => {
+              const used = Number(c.usedDevices || 0);
+              const max = Number(c.maxDevices || 1);
+              const exhausted = used >= max;
+              const usedByLine = Array.isArray(c.usedBy) && c.usedBy.length > 0 ? ` · Đã dùng bởi: ${c.usedBy.map((u) => `@${escapeHtml(u)}`).join(', ')}` : '';
+              return `
+                <div class="bg-subtle p-3.5 rounded-2xl border border-hairline flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <code class="font-mono-num font-bold text-sm text-indigo-700 dark:text-sky-300">${escapeHtml(c.code)}</code>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${exhausted ? 'badge-stone' : 'badge-jade'} font-mono-num">${used}/${max} lượt</span>
+                    </div>
+                    <div class="text-secondary">${escapeHtml(c.grade)}${c.includesExtra ? ' + Ngoài (30k)' : ' (15k)'}${c.note ? ` · ${escapeHtml(c.note)}` : ''}${usedByLine}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" class="btn-copy-code btn-ui btn-quiet !min-h-[36px] !px-3 text-xs" data-code="${escapeHtml(c.code)}">Sao chép</button>
+                    <button type="button" class="btn-del-code btn-ui btn-danger !min-h-[36px] !px-3 text-xs" data-code="${escapeHtml(c.code)}">Xóa</button>
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+    codesWrap.querySelectorAll('.btn-copy-code').forEach((b) => {
+      b.addEventListener('click', () => {
+        copyTextWithButtonFeedback(b.dataset.code, b, `Đã sao chép mã: ${b.dataset.code}`);
+      });
+    });
+
+    codesWrap.querySelectorAll('.btn-del-code').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const confirmed = await askConfirm({
+          title: 'Xóa mã kích hoạt?',
+          description: `Mã "${b.dataset.code}" sẽ bị vô hiệu hóa ngay lập tức và không thể dùng được nữa.`,
+          confirmLabel: 'Xóa mã'
+        });
+        if (!confirmed) return;
+        await adminFetch(`/api/admin/subscriptions/${encodeURIComponent(b.dataset.code)}`, { method: 'DELETE' });
+        showToast(`Đã xóa mã ${b.dataset.code}`);
+        await refreshAdminDashboard();
+      });
+    });
+  }
+
   const decksWrap = document.getElementById('admDecksList');
   decksWrap.innerHTML = d.decks
     .map((dk) => {
@@ -1825,6 +1878,36 @@ function bindEvents() {
   // Admin Studio & Security Scanner Events
   document.getElementById('btnOpenAdmin').addEventListener('click', openAdminModal);
   document.getElementById('btnCloseAdmin').addEventListener('click', closeAdminModal);
+
+  document.getElementById('adminCreateCodeForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    withBusyButton(document.getElementById('btnCreateAdminCode'), 'Đang tạo mã...', async () => {
+      const payload = {
+        planId: document.getElementById('admCodePlan').value,
+        grade: document.getElementById('admCodeGrade').value,
+        maxDevices: Math.max(1, Number(document.getElementById('admCodeMaxUses').value || 1)),
+        note: document.getElementById('admCodeNote').value.trim()
+      };
+      const res = await adminFetch('/api/admin/subscriptions', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        showToast(out.error || 'Không thể tạo mã kích hoạt');
+        return;
+      }
+      document.getElementById('admCodeNote').value = '';
+      document.getElementById('admCodeMaxUses').value = '1';
+      try {
+        await navigator.clipboard.writeText(out.entry.code);
+      } catch {
+        // Ignore clipboard denial
+      }
+      showToast(`Đã tạo & sao chép mã riêng: ${out.entry.code}`);
+      await refreshAdminDashboard();
+    });
+  });
 
   document.getElementById('secMaxDevicesSelect').addEventListener('change', async (e) => {
     const maxDevicesPerAccount = Number(e.target.value || 2);
