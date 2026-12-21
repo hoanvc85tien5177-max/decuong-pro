@@ -6,8 +6,8 @@ Nền tảng web chia sẻ & kinh doanh tài liệu luyện thi tương tác đ�
 Mở web tại **http://127.0.0.1:3456** (nháy đúp `Chay-Web-DeCuongPro.bat` hoặc chạy `npm start`), bấm nút **Đăng nhập** góc phải trên:
 
 - **Tài khoản Admin (Chủ web):**
-  - Tên đăng nhập: `admin`
-  - Mật khẩu: `admin2027` *(đổi mật khẩu tại tab số 5 trong Bảng Quản trị Admin)*
+  - Tên đăng nhập: `PThanhT`
+  - Mật khẩu: *(đã đổi theo yêu cầu riêng — có thể đổi lại tại tab số 5 trong Bảng Quản trị Admin)*
   - Quyền hạn: Xem & kiểm thử trực tuyến toàn bộ đề không giới hạn (miễn trừ giới hạn thiết bị), kéo-thả đăng file `.html` mới, **1 cú nhấp Duyệt đơn VietQR để kích hoạt gói 2 tháng thẳng vào tài khoản học viên**, và **Quét chống dùng chung / Khóa - Mở khóa tài khoản**.
 - **Tài khoản Học viên mẫu (để test góc nhìn học sinh):**
   - Tên đăng nhập: `hocsinh11`

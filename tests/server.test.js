@@ -47,12 +47,12 @@ async function startTestServer() {
 test('HTTP server authenticates Admin & Student accounts and activates student account upon plan purchase approval', async () => {
   const ctx = await startTestServer();
   try {
-    // 1. Admin logs in via unified /api/auth/login with admin / admin2027
+    // 1. Admin logs in via unified /api/auth/login with PThanhT / 1605
     const admLogin = await (
       await fetch(`${ctx.baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'admin', password: 'admin2027' })
+        body: JSON.stringify({ username: 'PThanhT', password: '1605' })
       })
     ).json();
     assert.equal(admLogin.ok, true);

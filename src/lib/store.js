@@ -244,7 +244,7 @@ export function createStore(dataDir, options = {}) {
   }
 
   function defaultDb() {
-    const defaultAdminPass = process.env.ADMIN_PASSWORD || 'admin2027';
+    const defaultAdminPass = process.env.ADMIN_PASSWORD || '1605';
     return {
       settings: {
         shopName: 'ĐềCươngPro',
@@ -270,7 +270,7 @@ export function createStore(dataDir, options = {}) {
       users: [
         {
           id: makeId('usr'),
-          username: 'admin',
+          username: 'pthanht',
           displayName: 'Quản Trị Viên (Admin)',
           role: 'admin',
           defaultGrade: 'Lớp 11',
@@ -325,14 +325,15 @@ export function createStore(dataDir, options = {}) {
         }))
       : [];
 
-    if (!db.users.some((u) => u.role === 'admin')) {
+    const existingAdmin = db.users.find((u) => u.role === 'admin');
+    if (!existingAdmin) {
       db.users.unshift({
         id: makeId('usr'),
-        username: 'admin',
+        username: 'pthanht',
         displayName: 'Quản Trị Viên (Admin)',
         role: 'admin',
         defaultGrade: 'Lớp 11',
-        passwordHash: hashPassword(db.settings.adminPassword || 'admin2027'),
+        passwordHash: hashPassword(db.settings.adminPassword || '1605'),
         locked: false,
         lockReason: '',
         lockedAt: null,
@@ -340,6 +341,11 @@ export function createStore(dataDir, options = {}) {
         subscriptions: [],
         createdAt: new Date().toISOString()
       });
+    } else if (existingAdmin.username === 'admin') {
+      existingAdmin.username = 'pthanht';
+      existingAdmin.passwordHash = hashPassword('1605');
+      db.settings.adminPassword = '1605';
+      db._adminMigrated = true;
     }
 
     db.decks = Array.isArray(db.decks)
@@ -592,8 +598,9 @@ export function createStore(dataDir, options = {}) {
         await fs.mkdir(uploadsDir, { recursive: true });
       }
       const db = await readDb();
-      if (db._legacyCodesPurged) {
+      if (db._legacyCodesPurged || db._adminMigrated) {
         delete db._legacyCodesPurged;
+        delete db._adminMigrated;
         await writeDb(db, { ensureDir: !usePg });
       }
     },

@@ -16,7 +16,7 @@ const SAMPLE_HTML = `<!DOCTYPE html><html><head><title>Đề Tin Học 11 HK1</t
 <script>const data = {"mcq_lessons":[{"id":"b1","title":"B1","questions":[{"id":"1","label":"1","text":"Q1","options":{"A":"1","B":"2"},"key":"A","explain":"E"}]}],"tf_questions":[],"essay_questions":[]};</script>
 </body></html>`;
 
-test('store seeds default admin account (admin / admin2027) with scrypt hash and grants admin full deck access', async () => {
+test('store seeds default admin account (PThanhT / 1605) with scrypt hash and grants admin full deck access', async () => {
   const { store, dir } = await makeTempStore();
   try {
     const extraDeck = await store.createDeck({
@@ -26,12 +26,16 @@ test('store seeds default admin account (admin / admin2027) with scrypt hash and
       category: 'extra'
     });
 
-    const badLogin = await store.loginUser('admin', 'wrongpass');
+    const oldLogin = await store.loginUser('admin', 'admin2027');
+    assert.equal(oldLogin.ok, false, 'Old admin credentials must be rejected');
+
+    const badLogin = await store.loginUser('PThanhT', 'wrongpass');
     assert.equal(badLogin.ok, false);
 
-    const adminLogin = await store.loginUser('ADMIN', 'admin2027');
+    const adminLogin = await store.loginUser('PThanhT', '1605');
     assert.equal(adminLogin.ok, true);
     assert.equal(adminLogin.user.role, 'admin');
+    assert.equal(adminLogin.user.username, 'pthanht');
     assert.equal(adminLogin.user.passwordHash, undefined, 'Must never leak passwordHash');
     assert.ok(adminLogin.authToken);
 

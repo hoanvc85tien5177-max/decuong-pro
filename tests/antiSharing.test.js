@@ -37,7 +37,7 @@ test('auto-locks student account when shared with a 3rd device (exceeding maxDev
       await fetch(`${ctx.baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-device-id': 'adm-dev-1' },
-        body: JSON.stringify({ username: 'admin', password: 'admin2027' })
+        body: JSON.stringify({ username: 'PThanhT', password: '1605' })
       })
     ).json();
     const adminHeaders = { 'content-type': 'application/json', authorization: `Bearer ${adm.authToken}` };
@@ -135,7 +135,7 @@ test('auto-locks account when 2 different devices actively study/heartbeat at th
       const r = await fetch(`${ctx.baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-device-id': `admin-dev-${i}` },
-        body: JSON.stringify({ username: 'admin', password: 'admin2027' })
+        body: JSON.stringify({ username: 'PThanhT', password: '1605' })
       });
       assert.equal(r.status, 200, 'Admin account must never be auto-locked by device limit');
       admToken = (await r.json()).authToken;

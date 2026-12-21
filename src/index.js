@@ -24,7 +24,7 @@ async function main() {
     console.log(`========================================================`);
     console.log(`  ĐềCươngPro đang chạy tại: http://${HOST}:${PORT}`);
     console.log(`  Lưu trữ dữ liệu : ${store.storageMode === 'postgres' ? 'Neon PostgreSQL (Vĩnh viễn)' : 'Local JSON (./data)'}`);
-    console.log(`  Tài khoản Admin : admin / ${process.env.ADMIN_PASSWORD ? '(theo ADMIN_PASSWORD)' : 'admin2027'}`);
+    console.log(`  Tài khoản Admin : PThanhT / ${process.env.ADMIN_PASSWORD ? '(theo ADMIN_PASSWORD)' : '(mật khẩu đã cấu hình)'}`);
     console.log(`========================================================`);
   });
 }
