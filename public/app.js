@@ -1179,8 +1179,10 @@ function renderAdminDashboard() {
               <div class="bg-subtle p-4 rounded-2xl border ${u.locked ? 'border-red-500/60' : 'border-hairline'} space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-2">
-                    <strong class="text-sm">${escapeHtml(u.displayName)}</strong>
-                    <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300">@${escapeHtml(u.username)}</span>
+                    <button type="button" class="btn-edit-user inline-flex flex-wrap items-center gap-2 text-left rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-indigo-500/10 transition-colors cursor-pointer group" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-dname="${escapeHtml(u.displayName || '')}" title="Bấm để đổi tài khoản / mật khẩu" aria-label="Đổi tài khoản hoặc mật khẩu của ${escapeHtml(u.displayName)} (${escapeHtml(u.username)})">
+                      <strong class="text-sm group-hover:underline">${escapeHtml(u.displayName)}</strong>
+                      <span class="text-xs font-mono-num text-indigo-700 dark:text-sky-300 group-hover:underline">@${escapeHtml(u.username)}</span>
+                    </button>
                     ${lockBadge}
                   </div>
                   <select class="adm-user-grade input-ui !w-auto !min-h-[38px] !py-1.5 !px-3 text-xs" aria-label="Chọn khối lớp cho ${escapeHtml(u.username)}" data-uid="${u.id}">
@@ -1198,9 +1200,6 @@ function renderAdminDashboard() {
                   </button>
                   <button type="button" class="btn-grant-user btn-ui btn-harmonious !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-plan="plan_30k">
                     + Gói 30k + Ngoài
-                  </button>
-                  <button type="button" class="btn-edit-user btn-ui btn-quiet !min-h-[38px] !px-3 text-xs" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-dname="${escapeHtml(u.displayName || '')}">
-                    Đổi TK / MK
                   </button>
                   ${lockActionBtn}
                 </div>
