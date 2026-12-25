@@ -728,7 +728,8 @@ function renderDecksGrid({ animate = false } = {}) {
              </button>
            </div>`
         : `<div class="flex items-center gap-2 pt-3">
-             <button type="button" class="btn-play-deck btn-ui btn-quiet flex-1 !px-3 text-xs" data-id="${deck.id}" data-preview="1">
+             <button type="button" class="btn-play-deck btn-ui btn-preview-accent flex-1 !px-3 text-xs" data-id="${deck.id}" data-preview="1">
+               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                <span>Làm thử ${deck.previewLimit || 5} câu</span>
              </button>
              <button type="button" class="btn-subscribe-deck btn-ui ${isExtra ? 'btn-harmonious' : 'btn-indigo'} flex-1 !px-3 text-xs" data-id="${deck.id}">
