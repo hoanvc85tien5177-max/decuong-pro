@@ -104,6 +104,7 @@ function showModal(modalId, initialFocusId = '') {
 
   requestAnimationFrame(() => {
     const target = initialFocusId ? document.getElementById(initialFocusId) : null;
+    syncAllSlidingIndicators({ immediate: true });
     if (target && !target.disabled) {
       target.focus();
       return;
@@ -470,6 +471,7 @@ async function loadBootstrap() {
   renderHeaderAndPlans();
   renderSubjectChips();
   renderDecksGrid();
+  requestAnimationFrame(() => syncAllSlidingIndicators({ immediate: true }));
 }
 
 function renderHeaderAndPlans() {
@@ -553,24 +555,85 @@ function renderHeaderAndPlans() {
   }
 }
 
+// --- SMOOTH SLIDING PILL INDICATOR FOR SEGMENTED CONTROLS & FILTER PILLS ---
+function syncSlidingIndicator(container, { immediate = false } = {}) {
+  if (!container) return;
+  const activeBtn = container.querySelector('.segmented-btn[aria-pressed="true"], .pill-btn[aria-pressed="true"]');
+  if (!activeBtn || activeBtn.offsetWidth === 0 || activeBtn.offsetHeight === 0) return;
+
+  let indicator = container.querySelector(':scope > .seg-indicator');
+  if (!indicator) {
+    indicator = document.createElement('span');
+    indicator.className = container.classList.contains('pill-group-sliding')
+      ? 'seg-indicator pill-indicator'
+      : 'seg-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    container.prepend(indicator);
+  }
+
+  const x = activeBtn.offsetLeft;
+  const y = activeBtn.offsetTop;
+  const w = activeBtn.offsetWidth;
+  const h = activeBtn.offsetHeight;
+
+  const isFirstReady = container.dataset.indicatorReady !== 'true';
+  if (immediate || isFirstReady) {
+    indicator.style.transition = 'none';
+    indicator.style.width = `${w}px`;
+    indicator.style.height = `${h}px`;
+    indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    void indicator.offsetWidth;
+    indicator.style.transition = '';
+    indicator.dataset.ready = 'true';
+    container.dataset.indicatorReady = 'true';
+    return;
+  }
+
+  indicator.style.width = `${w}px`;
+  indicator.style.height = `${h}px`;
+  indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+
+function syncAllSlidingIndicators({ immediate = false } = {}) {
+  document.querySelectorAll('.segmented-wrap, .pill-group-sliding').forEach((container) => {
+    syncSlidingIndicator(container, { immediate });
+  });
+}
+
 function renderSubjectChips() {
   const subjects = ['all', ...new Set(state.decks.map((d) => d.subject).filter(Boolean))];
+  const subjectsKey = subjects.join('|');
   const wrap = document.getElementById('subjectFilterGroup');
-  wrap.innerHTML = subjects
-    .map((subj) => {
-      const label = subj === 'all' ? 'Tất cả môn học' : subj;
-      const pressed = state.filterSubject === subj ? 'true' : 'false';
-      return `<button type="button" class="pill-btn subj-chip" data-subj="${escapeHtml(subj)}" aria-pressed="${pressed}">${escapeHtml(label)}</button>`;
-    })
-    .join('');
+  if (!wrap) return;
+
+  // Preserve DOM nodes so CSS transitions & the sliding indicator glide smoothly
+  if (wrap.dataset.subjectsKey !== subjectsKey) {
+    wrap.dataset.subjectsKey = subjectsKey;
+    delete wrap.dataset.indicatorReady;
+    wrap.innerHTML = subjects
+      .map((subj) => {
+        const label = subj === 'all' ? 'Tất cả môn học' : subj;
+        const pressed = state.filterSubject === subj ? 'true' : 'false';
+        return `<button type="button" class="pill-btn subj-chip" data-subj="${escapeHtml(subj)}" aria-pressed="${pressed}">${escapeHtml(label)}</button>`;
+      })
+      .join('');
+
+    wrap.querySelectorAll('.subj-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.filterSubject === btn.dataset.subj) return;
+        state.filterSubject = btn.dataset.subj;
+        renderSubjectChips();
+        renderDecksGrid({ animate: true });
+      });
+    });
+    syncSlidingIndicator(wrap, { immediate: true });
+    return;
+  }
 
   wrap.querySelectorAll('.subj-chip').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.filterSubject = btn.dataset.subj;
-      renderSubjectChips();
-      renderDecksGrid();
-    });
+    btn.setAttribute('aria-pressed', btn.dataset.subj === state.filterSubject ? 'true' : 'false');
   });
+  syncSlidingIndicator(wrap);
 }
 
 function getFilteredDecks() {
@@ -598,10 +661,11 @@ function resetAllLibraryFilters() {
   document.querySelectorAll('.cat-filter-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === 'all' ? 'true' : 'false'));
   document.querySelectorAll('.lib-grade-btn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.grade === 'all' ? 'true' : 'false'));
   renderSubjectChips();
-  renderDecksGrid();
+  syncAllSlidingIndicators();
+  renderDecksGrid({ animate: true });
 }
 
-function renderDecksGrid() {
+function renderDecksGrid({ animate = false } = {}) {
   const grid = document.getElementById('decksGrid');
   const list = getFilteredDecks();
   const totalQs = list.reduce((sum, d) => sum + (d.totalQuestions || 0), 0);
@@ -627,7 +691,7 @@ function renderDecksGrid() {
   const p30 = formatVnd(state.settings.planExtraPrice ?? 30000);
 
   grid.innerHTML = list
-    .map((deck) => {
+    .map((deck, idx) => {
       const isExtra = deck.category === 'extra';
       const unlocked = canCurrentUserAccessDeck(deck);
 
@@ -672,8 +736,10 @@ function renderDecksGrid() {
              </button>
            </div>`;
 
+      const animClass = animate ? 'doc-card-animate' : '';
+      const animStyle = animate ? ` style="animation-delay:${Math.min(idx * 28, 168)}ms"` : '';
       return `
-        <article class="doc-card ${isExtra ? 'doc-card-extra' : ''} p-6 flex flex-col justify-between">
+        <article class="doc-card ${isExtra ? 'doc-card-extra' : ''} ${animClass} p-6 flex flex-col justify-between"${animStyle}>
           <div class="space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold ${subjBadgeCls}">${escapeHtml(deck.subject)} · ${escapeHtml(deck.grade)}</span>
@@ -742,6 +808,7 @@ function switchAuthTab(mode) {
   const isLogin = mode === 'login';
   document.getElementById('tabAuthLogin').setAttribute('aria-pressed', isLogin ? 'true' : 'false');
   document.getElementById('tabAuthRegister').setAttribute('aria-pressed', isLogin ? 'false' : 'true');
+  syncSlidingIndicator(document.getElementById('tabAuthLogin').closest('.segmented-wrap'));
   document.getElementById('authModalTitle').textContent = isLogin ? 'Đăng nhập tài khoản' : 'Tạo tài khoản học viên';
   document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
   document.getElementById('registerForm').classList.toggle('hidden', isLogin);
@@ -1830,6 +1897,7 @@ function bindEvents() {
       document.querySelectorAll('.plan-grade-btn').forEach((b) => {
         b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
       });
+      syncSlidingIndicator(btn.closest('.segmented-wrap'));
       renderHeaderAndPlans();
     });
   });
@@ -2030,21 +2098,25 @@ function bindEvents() {
 
   document.querySelectorAll('.cat-filter-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.filterCategory === btn.dataset.cat) return;
       state.filterCategory = btn.dataset.cat;
       document.querySelectorAll('.cat-filter-btn').forEach((b) => {
         b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
       });
-      renderDecksGrid();
+      syncSlidingIndicator(btn.closest('.segmented-wrap'));
+      renderDecksGrid({ animate: true });
     });
   });
 
   document.querySelectorAll('.lib-grade-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.filterGrade === btn.dataset.grade) return;
       state.filterGrade = btn.dataset.grade;
       document.querySelectorAll('.lib-grade-btn').forEach((b) => {
         b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
       });
-      renderDecksGrid();
+      syncSlidingIndicator(btn.closest('.pill-group-sliding'));
+      renderDecksGrid({ animate: true });
     });
   });
 
@@ -2244,6 +2316,19 @@ function bindEvents() {
   document.querySelectorAll('.admin-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchAdminTab(btn.dataset.tab));
   });
+
+  // Reposition sliding pill indicators cleanly on resize & font load
+  let resizeRaf = 0;
+  window.addEventListener('resize', () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      syncAllSlidingIndicators({ immediate: true });
+    });
+  }, { passive: true });
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => syncAllSlidingIndicators({ immediate: true })).catch(() => {});
+  }
 
   const dropzone = document.getElementById('htmlDropzone');
   const fileInput = document.getElementById('htmlFileInput');

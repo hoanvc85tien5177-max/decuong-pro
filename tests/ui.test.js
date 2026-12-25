@@ -85,6 +85,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(cssText, /html\.dark\[data-bg="ocean"\]/, 'CSS must pair background palettes cleanly with dark mode');
     assert.match(cssText, /\.bg-pattern-layer\b/, 'CSS must style .bg-pattern-layer overlay');
     assert.doesNotMatch(cssText, /@keyframes\s+bgPatternFade|\.bg-pattern-btn/, 'Pattern fade animation and toggle button styles must be removed');
+    assert.match(cssText, /\.seg-indicator\b/, 'CSS must define smooth sliding .seg-indicator pill');
+    assert.match(cssText, /@keyframes\s+deckCardEnter/, 'CSS must define smooth deck card filter entrance animation');
     assert.match(cssText, /\.site-header\b/, 'Header must use CSS variable surface instead of hardcoded bg-white');
     assert.match(cssText, /\.site-footer\b/, 'Footer must use CSS variable surface instead of hardcoded bg-white');
     assert.match(cssText, /\.player-toolbar\b/, 'Player toolbar must use CSS variable surface');
@@ -101,6 +103,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(jsText, /\/api\/ai\/explain/, 'app.js must call /api/ai/explain for built-in Gemini tutor');
     assert.match(jsText, /decuong_bg_v1/, 'app.js must persist selected background palette');
     assert.doesNotMatch(jsText, /decuong_pattern_v1|applyBgPattern|bg-pattern-btn/, 'app.js must not include pattern switcher logic');
+    assert.match(jsText, /syncSlidingIndicator/, 'app.js must smoothly move sliding pill indicator across filter buttons');
+    assert.match(jsText, /subjectsKey/, 'app.js must preserve subject chip DOM nodes for silky CSS transitions');
     assert.match(jsText, /DECUONG_PLAYER_READY/, 'app.js must listen for instant player DOM-ready handshake');
     assert.doesNotMatch(jsText, /\/download\?token=|Tải \.HTML|btnPlayerDownload/, 'app.js must have zero HTML file download links or buttons');
 
