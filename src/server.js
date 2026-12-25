@@ -7,7 +7,11 @@ import { createStore } from './lib/store.js';
 import { analyzeQuizHtml, buildPreviewHtml, optimizeDeckHtmlForPlayer } from './lib/htmlParser.js';
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
-const GEMINI_MODEL = 'gemini-helium';
+const GEMINI_MODEL_CANDIDATES = [
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low', timeoutMs: 15_000 },
+  { model: 'gemini-4-hydrogen', thinkingLevel: 'low', timeoutMs: 18_000 },
+  { model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal', timeoutMs: 12_000 }
+];
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1/interactions';
 const AI_RATE_LIMIT_MAX = 20;
 const AI_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -16,6 +20,15 @@ const AI_SYSTEM_INSTRUCTION =
   'Hãy trả lời bằng tiếng Việt rõ ràng, thân thiện, ngắn gọn nhưng giải thích kỹ càng từng bước để học sinh THPT hiểu bản chất. ' +
   'Nếu học sinh nghi ngờ câu hỏi hoặc đáp án trong đề bị sai/chưa chuẩn, hãy kiểm tra lại cẩn thận, chỉ rõ lỗi sai (nếu có) và đề xuất đáp án/cách sửa chính xác kèm lý do. ' +
   'Chỉ dùng chữ thuần, gạch đầu dòng và in đậm (**...**) khi cần; không dùng emoji.';
+
+function sanitizeGeminiError(rawMsg, apiKey) {
+  let msg = String(rawMsg || '').replace(/\s+/g, ' ').trim();
+  if (apiKey) {
+    msg = msg.split(apiKey).join('[REDACTED]');
+  }
+  msg = msg.replace(/AIza[0-9A-Za-z\-_]{10,}/g, '[REDACTED]');
+  return msg.slice(0, 180);
+}
 
 function extractGeminiOutputText(data) {
   const parts = [];
@@ -348,7 +361,8 @@ export async function createAppServer({ dataDir, publicDir, fetchImpl = globalTh
           });
         }
 
-        const apiKey = await store.getEffectiveGeminiApiKey();
+        const rawApiKey = await store.getEffectiveGeminiApiKey();
+        const apiKey = String(rawApiKey || '').trim().replace(/^["']|["']$/g, '');
         if (!apiKey) {
           return sendJson(res, 503, {
             ok: false,
@@ -386,68 +400,98 @@ export async function createAppServer({ dataDir, publicDir, fetchImpl = globalTh
           }
         }
         contextLines.push(`Câu hỏi mới của học sinh:\n${question}`);
+        const promptInput = contextLines.join('\n\n');
 
-        const ac = new AbortController();
-        const timer = setTimeout(() => ac.abort(), 25_000);
-        try {
-          const upstream = await fetchImpl(GEMINI_ENDPOINT, {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-              model: GEMINI_MODEL,
-              system_instruction: AI_SYSTEM_INSTRUCTION,
-              input: contextLines.join('\n\n'),
-              store: false,
-              generation_config: {
-                max_output_tokens: 2048
-              }
-            }),
-            signal: ac.signal
-          });
+        let lastStatus = 0;
+        let lastErrText = '';
+        let timedOut = false;
 
-          const rawText = await upstream.text();
-          let parsed = null;
+        for (const candidate of GEMINI_MODEL_CANDIDATES) {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), candidate.timeoutMs);
           try {
-            parsed = rawText ? JSON.parse(rawText) : null;
-          } catch {
-            parsed = null;
-          }
-
-          if (!upstream.ok) {
-            return sendJson(res, 502, {
-              ok: false,
-              error:
-                upstream.status === 401 || upstream.status === 403
-                  ? 'GEMINI_API_KEY chưa hợp lệ hoặc đã hết hiệu lực. Chủ web vui lòng kiểm tra lại key trong Quản trị Admin → Tab 5.'
-                  : upstream.status === 429
-                    ? 'Hạn mức Gemini tạm đầy. Vui lòng thử lại sau ít giây.'
-                    : 'Không thể kết nối tới trợ lý Gemini lúc này. Vui lòng thử lại sau.'
+            const upstream = await fetchImpl(GEMINI_ENDPOINT, {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-goog-api-key': apiKey
+              },
+              body: JSON.stringify({
+                model: candidate.model,
+                system_instruction: AI_SYSTEM_INSTRUCTION,
+                input: promptInput,
+                store: false,
+                generation_config: {
+                  max_output_tokens: 2048,
+                  thinking_level: candidate.thinkingLevel
+                }
+              }),
+              signal: ac.signal
             });
-          }
 
-          const answer = extractGeminiOutputText(parsed);
-          if (!answer) {
-            return sendJson(res, 502, {
-              ok: false,
-              error: 'Gemini chưa trả về nội dung giải thích. Bạn hãy diễn đạt rõ hơn câu hỏi rồi thử lại nhé.'
-            });
-          }
+            const rawText = await upstream.text();
+            let parsed = null;
+            try {
+              parsed = rawText ? JSON.parse(rawText) : null;
+            } catch {
+              parsed = null;
+            }
 
-          return sendJson(res, 200, { ok: true, model: GEMINI_MODEL, answer });
-        } catch (err) {
-          const isAbort = err?.name === 'AbortError';
+            if (upstream.ok) {
+              const answer = extractGeminiOutputText(parsed);
+              if (answer) {
+                return sendJson(res, 200, { ok: true, model: candidate.model, answer });
+              }
+              lastStatus = 502;
+              lastErrText = 'Phản hồi rỗng từ Gemini';
+              console.error('[Gemini AI]', candidate.model, 'empty output');
+              continue;
+            }
+
+            lastStatus = upstream.status;
+            const upstreamMsg = parsed?.error?.message || rawText || '';
+            lastErrText = sanitizeGeminiError(upstreamMsg, apiKey);
+            console.error('[Gemini AI]', candidate.model, `HTTP ${upstream.status}`, lastErrText);
+
+            if (upstream.status === 401 || upstream.status === 403) {
+              return sendJson(res, 502, {
+                ok: false,
+                error: 'GEMINI_API_KEY chưa hợp lệ hoặc chưa được bật quyền gọi Gemini API. Chủ web vui lòng kiểm tra lại key trong Quản trị Admin → Tab 5.'
+              });
+            }
+          } catch (err) {
+            if (err?.name === 'AbortError') {
+              timedOut = true;
+              lastStatus = 504;
+              lastErrText = 'Quá thời gian phản hồi';
+              console.error('[Gemini AI]', candidate.model, 'timeout after', candidate.timeoutMs, 'ms');
+            } else {
+              lastStatus = 502;
+              lastErrText = sanitizeGeminiError(err?.message || 'Lỗi mạng', apiKey);
+              console.error('[Gemini AI]', candidate.model, 'network error:', lastErrText);
+            }
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+
+        if (lastStatus === 429) {
           return sendJson(res, 502, {
             ok: false,
-            error: isAbort
-              ? 'Trợ lý Gemini phản hồi quá lâu (quá 25 giây). Vui lòng thử gửi lại câu hỏi ngắn gọn hơn.'
-              : 'Lỗi mạng khi gọi trợ lý Gemini. Vui lòng thử lại.'
+            error: 'Hạn mức Gemini miễn phí tạm đầy. Vui lòng đợi khoảng 1 phút rồi thử gửi lại nhé.'
           });
-        } finally {
-          clearTimeout(timer);
         }
+        if (timedOut && lastStatus === 504) {
+          return sendJson(res, 502, {
+            ok: false,
+            error: 'Trợ lý Gemini phản hồi quá lâu. Vui lòng thử gửi lại câu hỏi ngắn gọn hơn.'
+          });
+        }
+        const detailTag = lastStatus ? ` (HTTP ${lastStatus})` : '';
+        return sendJson(res, 502, {
+          ok: false,
+          error: `Không thể kết nối tới trợ lý Gemini lúc này${detailTag}. ${lastErrText ? `Chi tiết: ${lastErrText}` : 'Vui lòng thử lại sau.'}`
+        });
       }
 
       if (method === 'POST' && pathname === '/api/orders') {
