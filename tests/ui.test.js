@@ -69,10 +69,12 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
 
     const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
     assert.match(cssText, /--grad-harmonious:/);
-    assert.match(cssText, /--bg-canvas:\s*#FAFAFA/i, 'Apple paper light canvas must be #FAFAFA');
-    assert.match(cssText, /--bg-canvas:\s*#09090B/i, 'Linear obsidian dark canvas must be #09090B');
-    assert.match(cssText, /#B45309/i, 'Warm Amber accent #B45309 must be defined');
-    assert.match(cssText, /#F59E0B/i, 'Bright Amber accent #F59E0B must be defined for dark mode');
+    assert.match(cssText, /--bg-canvas:\s*#FAFAFA/i, 'Porcelain white light canvas must be #FAFAFA');
+    assert.match(cssText, /--bg-canvas:\s*#0F1216/i, 'Linear dark slate canvas must be #0F1216');
+    assert.match(cssText, /#223854/i, 'Denim Blue #223854 must be defined');
+    assert.match(cssText, /#9AA3B0/i, 'Slate Gray #9AA3B0 must be defined');
+    assert.doesNotMatch(cssText, /#B45309|#F59E0B|#D97706|#FBBF24/i, 'Old Warm Amber tokens must be completely replaced');
+    assert.doesNotMatch(html, /text-amber-|border-amber-|bg-amber-|#F59E0B/i, 'index.html must not contain leftover amber colors');
     assert.match(cssText, /\.brand-mark\b/, 'Must define .brand-mark semantic surface');
     assert.match(cssText, /\.avatar-mono\b/, 'Must define .avatar-mono semantic surface');
     assert.match(cssText, /\.toast-surface\b/, 'Must define .toast-surface semantic surface');
@@ -97,6 +99,7 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     const jsText = await (await fetch(`${baseUrl}/app.js`)).text();
     assert.equal(EMOJI_RE.test(jsText), false, 'app.js must contain zero emojis');
     assert.doesNotMatch(jsText, /text-indigo-|text-sky-|hover:bg-indigo-/, 'app.js must not use leftover indigo/sky Tailwind utilities');
+    assert.doesNotMatch(jsText, /text-amber-|hover:bg-amber-/i, 'app.js must not contain leftover amber utility classes');
     assert.match(jsText, /\/api\/auth\/login/);
     assert.match(jsText, /\/api\/auth\/register/);
     assert.match(jsText, /\/api\/admin\/users\//);

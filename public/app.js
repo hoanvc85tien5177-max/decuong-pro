@@ -1365,7 +1365,7 @@ function renderAdminDashboard() {
             (o) => `
           <div class="bg-subtle p-4 rounded-2xl border border-hairline space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <strong class="text-xs sm:text-sm">${escapeHtml(o.buyerName)} ${o.username ? `<span class="text-amber-700 dark:text-amber-400 font-mono-num">(@${escapeHtml(o.username)})</span>` : ''}</strong>
+              <strong class="text-xs sm:text-sm">${escapeHtml(o.buyerName)} ${o.username ? `<span class="text-slate-600 dark:text-slate-300 font-mono-num">(@${escapeHtml(o.username)})</span>` : ''}</strong>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${o.status === 'approved' ? 'badge-jade' : 'badge-indigo'}">
                 ${o.status === 'approved' ? 'Đã kích hoạt TK' : 'Chờ duyệt'}
               </span>
@@ -1431,9 +1431,9 @@ function renderAdminDashboard() {
               <div class="bg-subtle p-4 rounded-2xl border ${u.locked ? 'border-red-500/60' : 'border-hairline'} space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" class="btn-edit-user inline-flex flex-wrap items-center gap-2 text-left rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-amber-500/10 transition-colors cursor-pointer group" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-dname="${escapeHtml(u.displayName || '')}" title="Bấm để đổi tài khoản / mật khẩu" aria-label="Đổi tài khoản hoặc mật khẩu của ${escapeHtml(u.displayName)} (${escapeHtml(u.username)})">
+                    <button type="button" class="btn-edit-user inline-flex flex-wrap items-center gap-2 text-left rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-slate-500/10 transition-colors cursor-pointer group" data-uid="${u.id}" data-uname="${escapeHtml(u.username)}" data-dname="${escapeHtml(u.displayName || '')}" title="Bấm để đổi tài khoản / mật khẩu" aria-label="Đổi tài khoản hoặc mật khẩu của ${escapeHtml(u.displayName)} (${escapeHtml(u.username)})">
                       <strong class="text-sm group-hover:underline">${escapeHtml(u.displayName)}</strong>
-                      <span class="text-xs font-mono-num text-amber-700 dark:text-amber-400 group-hover:underline">@${escapeHtml(u.username)}</span>
+                      <span class="text-xs font-mono-num text-slate-600 dark:text-slate-300 group-hover:underline">@${escapeHtml(u.username)}</span>
                     </button>
                     ${lockBadge}
                   </div>
@@ -1550,7 +1550,7 @@ function renderAdminDashboard() {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong class="text-sm">${escapeHtml(u.displayName)}</strong>
-                <span class="text-xs font-mono-num text-amber-700 dark:text-amber-400">@${escapeHtml(u.username)}</span>
+                <span class="text-xs font-mono-num text-slate-600 dark:text-slate-300">@${escapeHtml(u.username)}</span>
               </div>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${u.locked ? 'bg-red-600 text-white' : 'badge-sky'}">
                 ${u.locked ? 'ĐANG BỊ KHÓA' : `Chạm ngưỡng ${u.deviceCount}/${maxDevsAllowed} TB`}
@@ -1614,7 +1614,7 @@ function renderAdminDashboard() {
               <strong class="font-mono-num">@${escapeHtml(lg.username || '')}</strong>
               <span class="text-tertiary font-mono-num">${formatDateVi(lg.createdAt)}</span>
             </div>
-            <div class="${lg.type === 'admin_unlock' ? 'text-emerald-700 dark:text-emerald-400' : lg.type === 'admin_edit_credentials' ? 'text-amber-700 dark:text-amber-400' : 'text-red-600 dark:text-red-400'} font-semibold">${escapeHtml(lg.reason)}</div>
+            <div class="${lg.type === 'admin_unlock' ? 'text-emerald-700 dark:text-emerald-400' : lg.type === 'admin_edit_credentials' ? 'text-slate-600 dark:text-slate-300' : 'text-red-600 dark:text-red-400'} font-semibold">${escapeHtml(lg.reason)}</div>
             ${lg.devicesSummary?.length ? `<div class="text-tertiary font-mono-num">${escapeHtml(lg.devicesSummary.join(' · '))}</div>` : ''}
           </div>`
           )
@@ -1639,7 +1639,7 @@ function renderAdminDashboard() {
                 <div class="bg-subtle p-3.5 rounded-2xl border border-hairline flex flex-wrap items-center justify-between gap-2.5 text-xs">
                   <div class="space-y-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                      <code class="font-mono-num font-bold text-sm text-amber-700 dark:text-amber-400">${escapeHtml(c.code)}</code>
+                      <code class="font-mono-num font-bold text-sm text-slate-600 dark:text-slate-300">${escapeHtml(c.code)}</code>
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${exhausted ? 'badge-stone' : 'badge-jade'} font-mono-num">${used}/${max} lượt</span>
                     </div>
                     <div class="text-secondary">${escapeHtml(c.grade)}${c.includesExtra ? ' + Ngoài (30k)' : ' (15k)'}${c.note ? ` · ${escapeHtml(c.note)}` : ''}${usedByLine}</div>
