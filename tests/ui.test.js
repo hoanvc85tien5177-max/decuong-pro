@@ -47,6 +47,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /darkMode\s*:\s*['"]class['"]/, 'Tailwind CDN must use darkMode: class so toggle updates all dark:* utilities');
     assert.match(html, /decuong_theme_v3/, 'Head script must restore saved dark theme synchronously before paint to prevent white flash');
+    assert.doesNotMatch(html, /text-indigo-|text-sky-/, 'index.html must not use leftover indigo/sky Tailwind text utilities');
+    assert.doesNotMatch(html, /style="background:\s*var\(--grad-(harmonious|indigo)\)/, 'index.html must use semantic brand-mark/avatar-mono/toast-surface classes instead of inline gradient styles');
     assert.match(html, /15\.000đ/);
     assert.match(html, /30\.000đ/);
     assert.match(html, /2\s*tháng/i);
@@ -55,6 +57,15 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
 
     const cssText = await (await fetch(`${baseUrl}/styles.css`)).text();
     assert.match(cssText, /--grad-harmonious:/);
+    assert.match(cssText, /--bg-canvas:\s*#FAFAFA/i, 'Apple paper light canvas must be #FAFAFA');
+    assert.match(cssText, /--bg-canvas:\s*#09090B/i, 'Linear obsidian dark canvas must be #09090B');
+    assert.match(cssText, /#B45309/i, 'Warm Amber accent #B45309 must be defined');
+    assert.match(cssText, /#F59E0B/i, 'Bright Amber accent #F59E0B must be defined for dark mode');
+    assert.match(cssText, /\.brand-mark\b/, 'Must define .brand-mark semantic surface');
+    assert.match(cssText, /\.avatar-mono\b/, 'Must define .avatar-mono semantic surface');
+    assert.match(cssText, /\.toast-surface\b/, 'Must define .toast-surface semantic surface');
+    assert.doesNotMatch(cssText, /--color-indigo:\s*#4F46E5/i, 'Old indigo primary token must be removed');
+    assert.doesNotMatch(cssText, /\.doc-card::before/, 'Thick colored top bar on deck cards must be removed');
     assert.match(cssText, /color-scheme:\s*dark/, 'Dark mode must set color-scheme: dark for native controls and scrollbars');
     assert.match(cssText, /\.site-header\b/, 'Header must use CSS variable surface instead of hardcoded bg-white');
     assert.match(cssText, /\.site-footer\b/, 'Footer must use CSS variable surface instead of hardcoded bg-white');
@@ -65,6 +76,7 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
 
     const jsText = await (await fetch(`${baseUrl}/app.js`)).text();
     assert.equal(EMOJI_RE.test(jsText), false, 'app.js must contain zero emojis');
+    assert.doesNotMatch(jsText, /text-indigo-|text-sky-|hover:bg-indigo-/, 'app.js must not use leftover indigo/sky Tailwind utilities');
     assert.match(jsText, /\/api\/auth\/login/);
     assert.match(jsText, /\/api\/auth\/register/);
     assert.match(jsText, /\/api\/admin\/users\//);

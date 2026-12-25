@@ -1,6 +1,6 @@
 # ĐềCươngPro — Hệ Thống Tài Khoản Học Tập & Gói Đề Cương Tương Tác 2 Tháng
 
-Nền tảng web chia sẻ & kinh doanh tài liệu luyện thi tương tác định dạng `.html` với bảng màu Indigo – Ocean Sky – Ngọc Bích hài hòa, hệ thống **Đăng ký / Đăng nhập Tài khoản**, và cơ chế **Mua gói kích hoạt trực tiếp vào Tài khoản (thời hạn 2 tháng = 60 ngày)**.
+Nền tảng web chia sẻ & kinh doanh tài liệu luyện thi tương tác định dạng `.html` với phong cách tối giản Đen–Trắng công nghệ & điểm nhấn Vàng Hổ Phách (chuẩn Apple/Linear), hệ thống **Đăng ký / Đăng nhập Tài khoản**, và cơ chế **Mua gói kích hoạt trực tiếp vào Tài khoản (thời hạn 2 tháng = 60 ngày)**.
 
 ## 1. Tài khoản Admin của bạn & Tài khoản Học viên mẫu
 Mở web tại **http://127.0.0.1:3456** (nháy đúp `Chay-Web-DeCuongPro.bat` hoặc chạy `npm start`), bấm nút **Đăng nhập** góc phải trên:
