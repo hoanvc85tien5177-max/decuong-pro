@@ -32,6 +32,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /id="confirmModal"/, 'Must include custom accessible confirmation dialog');
     assert.match(html, /id="lockedAlertModal"/, 'Must include locked account alert modal');
     assert.match(html, /id="btnRunSecurityScan"/, 'Must include Admin anti-sharing scanner button');
+    assert.match(html, /id="welcomeAudio"/, 'Must include pre-generated welcome greeting audio element');
+    assert.match(html, /id="btnGreetingAudio"/, 'Must include manual replay/play button for welcome greeting');
     assert.match(html, /id="btnPlayerFullscreen"/, 'Must include zero-reload fullscreen toggle in player modal');
     assert.doesNotMatch(html, /id="btnPlayerDownload"|Tải file \.HTML về máy/i, 'Must remove HTML file download button from player modal');
     assert.doesNotMatch(html, /tải về học ngoại tuyến|tải file <code>\.html<\/code>/i, 'Must remove offline HTML download promises from storefront copy');
@@ -87,6 +89,12 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     const qrRes = await fetch(`${baseUrl}/payment-qr.jpg`);
     assert.equal(qrRes.status, 200);
     assert.match(qrRes.headers.get('content-type') || '', /image\/jpeg/);
+
+    const audioRes = await fetch(`${baseUrl}/welcome-greeting.mp3`);
+    assert.equal(audioRes.status, 200);
+    assert.match(audioRes.headers.get('content-type') || '', /audio\/mpeg/);
+    const audioBuf = await audioRes.arrayBuffer();
+    assert.ok(audioBuf.byteLength > 5000, 'Welcome greeting audio MP3 must be non-empty');
 
     const boot = await (await fetch(`${baseUrl}/api/bootstrap`)).json();
     assert.equal(boot.settings.accountName, 'PHAN THANH TUAN');
