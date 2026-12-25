@@ -4,8 +4,7 @@
 const STORAGE_KEYS = {
   THEME: 'decuong_theme_v3',
   AUTH_TOKEN: 'decuong_auth_token_v3',
-  DEVICE_ID: 'decuong_device_id_v1',
-  GREETED: 'decuong_greeted_v1'
+  DEVICE_ID: 'decuong_device_id_v1'
 };
 
 function getOrCreateDeviceId() {
@@ -2155,70 +2154,6 @@ function bindEvents() {
   });
 }
 
-function initWelcomeGreeting() {
-  const audio = document.getElementById('welcomeAudio');
-  const btn = document.getElementById('btnGreetingAudio');
-  if (!audio) return;
-  audio.volume = 0.95;
-
-  let cleanupUnlock = () => {};
-
-  const markGreeted = () => {
-    try {
-      sessionStorage.setItem(STORAGE_KEYS.GREETED, '1');
-    } catch {
-      // Ignore private-mode storage error
-    }
-    cleanupUnlock();
-  };
-
-  const playGreeting = (force = false) => {
-    if (!force) {
-      try {
-        if (sessionStorage.getItem(STORAGE_KEYS.GREETED) === '1') return;
-      } catch {
-        // Proceed if sessionStorage unavailable
-      }
-    }
-    audio.currentTime = 0;
-    const p = audio.play();
-    if (p && typeof p.then === 'function') {
-      p.then(markGreeted).catch(() => {
-        if (!force) armUnlock();
-      });
-    } else {
-      markGreeted();
-    }
-  };
-
-  const onFirstGesture = (ev) => {
-    if (btn && ev.target instanceof Node && btn.contains(ev.target)) return;
-    playGreeting(false);
-  };
-
-  const armUnlock = () => {
-    cleanupUnlock();
-    document.addEventListener('pointerdown', onFirstGesture, { passive: true, once: true });
-    document.addEventListener('keydown', onFirstGesture, { passive: true, once: true });
-    cleanupUnlock = () => {
-      document.removeEventListener('pointerdown', onFirstGesture);
-      document.removeEventListener('keydown', onFirstGesture);
-      cleanupUnlock = () => {};
-    };
-  };
-
-  btn?.addEventListener('click', () => playGreeting(true));
-
-  try {
-    if (sessionStorage.getItem(STORAGE_KEYS.GREETED) !== '1') {
-      playGreeting(false);
-    }
-  } catch {
-    playGreeting(false);
-  }
-}
-
 initTheme();
-initWelcomeGreeting();
 bindEvents();
 loadBootstrap();
