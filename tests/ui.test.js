@@ -57,6 +57,11 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /data-bg-choice="warm"/, 'Background switcher must include Warm Paper palette');
     assert.match(html, /data-bg-choice="sage"/, 'Background switcher must include Soft Sage palette');
     assert.match(html, /data-bg-choice="ocean"/, 'Background switcher must include Cool Ocean/Midnight palette');
+    assert.match(html, /id="bgPatternLayer"/, 'Page must include decorative background pattern layer');
+    assert.match(html, /data-pattern-choice="fade"/, 'Background menu must include fade-out pattern mode');
+    assert.match(html, /data-pattern-choice="keep"/, 'Background menu must include persistent pattern mode');
+    assert.match(html, /data-pattern-choice="off"/, 'Background menu must include off pattern mode');
+    assert.match(html, /decuong_pattern_v1/, 'Head script must restore pattern mode synchronously before paint');
     assert.doesNotMatch(html, /text-indigo-|text-sky-/, 'index.html must not use leftover indigo/sky Tailwind text utilities');
     assert.doesNotMatch(html, /style="background:\s*var\(--grad-(harmonious|indigo)\)/, 'index.html must use semantic brand-mark/avatar-mono/toast-surface classes instead of inline gradient styles');
     assert.match(html, /15\.000đ/);
@@ -81,6 +86,8 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(cssText, /html\[data-bg="sage"\]/, 'CSS must style sage background palette');
     assert.match(cssText, /html\[data-bg="ocean"\]/, 'CSS must style ocean background palette');
     assert.match(cssText, /html\.dark\[data-bg="ocean"\]/, 'CSS must pair background palettes cleanly with dark mode');
+    assert.match(cssText, /\.bg-pattern-layer\b/, 'CSS must style .bg-pattern-layer overlay');
+    assert.match(cssText, /@keyframes\s+bgPatternFade/, 'CSS must animate intro pattern fade-out');
     assert.match(cssText, /\.site-header\b/, 'Header must use CSS variable surface instead of hardcoded bg-white');
     assert.match(cssText, /\.site-footer\b/, 'Footer must use CSS variable surface instead of hardcoded bg-white');
     assert.match(cssText, /\.player-toolbar\b/, 'Player toolbar must use CSS variable surface');
@@ -96,6 +103,7 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(jsText, /\/api\/admin\/users\//);
     assert.match(jsText, /\/api\/ai\/explain/, 'app.js must call /api/ai/explain for built-in Gemini tutor');
     assert.match(jsText, /decuong_bg_v1/, 'app.js must persist selected background palette');
+    assert.match(jsText, /decuong_pattern_v1/, 'app.js must persist selected background pattern mode');
     assert.match(jsText, /DECUONG_PLAYER_READY/, 'app.js must listen for instant player DOM-ready handshake');
     assert.doesNotMatch(jsText, /\/download\?token=|Tải \.HTML|btnPlayerDownload/, 'app.js must have zero HTML file download links or buttons');
 

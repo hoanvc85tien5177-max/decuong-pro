@@ -9,12 +9,32 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');var bg=localStorage.getItem('decuong_bg_v1');if(bg&&['default','warm','sage','ocean'].indexOf(bg)!==-1)document.documentElement.dataset.bg=bg;}catch(e){}</script>
+  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');var bg=localStorage.getItem('decuong_bg_v1');if(bg&&['default','warm','sage','ocean'].indexOf(bg)!==-1)document.documentElement.dataset.bg=bg;var pt=localStorage.getItem('decuong_pattern_v1');document.documentElement.dataset.pattern=(pt&&['fade','keep','off'].indexOf(pt)!==-1)?pt:'fade';}catch(e){}</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="flex flex-col">
+  <div id="bgPatternLayer" class="bg-pattern-layer" aria-hidden="true">
+    <svg class="w-full h-full" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <defs>
+        <pattern id="editorialMotifPattern" width="96" height="96" patternUnits="userSpaceOnUse">
+          <path d="M48 0L96 48L48 96L0 48Z" fill="none" stroke="currentColor" stroke-width="0.7" opacity="0.45"/>
+          <path d="M48 34c2.8 7 7 11.2 14 14-7 2.8-11.2 7-14 14-2.8-7-7-11.2-14-14 7-2.8 11.2-7 14-14Z" fill="currentColor" opacity="0.22"/>
+          <circle cx="48" cy="48" r="2.2" fill="currentColor" opacity="0.42"/>
+          <circle cx="0" cy="0" r="1.6" fill="currentColor" opacity="0.35"/>
+          <circle cx="96" cy="0" r="1.6" fill="currentColor" opacity="0.35"/>
+          <circle cx="0" cy="96" r="1.6" fill="currentColor" opacity="0.35"/>
+          <circle cx="96" cy="96" r="1.6" fill="currentColor" opacity="0.35"/>
+          <circle cx="48" cy="14" r="1.1" fill="currentColor" opacity="0.28"/>
+          <circle cx="82" cy="48" r="1.1" fill="currentColor" opacity="0.28"/>
+          <circle cx="48" cy="82" r="1.1" fill="currentColor" opacity="0.28"/>
+          <circle cx="14" cy="48" r="1.1" fill="currentColor" opacity="0.28"/>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#editorialMotifPattern)"/>
+    </svg>
+  </div>
   <a href="#mainContent" class="skip-link">Chuyển tới nội dung chính</a>
 
   <!-- STICKY HEADER -->
@@ -98,6 +118,15 @@
               </span>
               <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
             </button>
+
+            <div class="pt-2 mt-2 border-t border-hairline">
+              <div class="text-[11px] font-semibold text-tertiary px-2 pb-1.5">Hoa văn nền khi mở web</div>
+              <div class="grid grid-cols-3 gap-1" role="group" aria-label="Chế độ hoa văn nền">
+                <button type="button" class="bg-pattern-btn" data-pattern-choice="fade" aria-pressed="true" title="Hiện khi mở web rồi mờ dần">Hiện rồi ẩn</button>
+                <button type="button" class="bg-pattern-btn" data-pattern-choice="keep" aria-pressed="false" title="Giữ hoa văn dịu nhẹ ở nền">Để im</button>
+                <button type="button" class="bg-pattern-btn" data-pattern-choice="off" aria-pressed="false" title="Tắt hoàn toàn hoa văn">Tắt</button>
+              </div>
+            </div>
           </div>
         </div>
 
