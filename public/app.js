@@ -3,6 +3,7 @@
 
 const STORAGE_KEYS = {
   THEME: 'decuong_theme_v3',
+  BG_PALETTE: 'decuong_bg_v1',
   AUTH_TOKEN: 'decuong_auth_token_v3',
   DEVICE_ID: 'decuong_device_id_v1'
 };
@@ -355,16 +356,72 @@ function getSubjectBadgeClass() {
   return 'badge-stone';
 }
 
-// --- THEME ---
+// --- THEME & BACKGROUND PALETTE ---
+const BG_PALETTES = ['default', 'warm', 'sage', 'ocean'];
+
+function applyBgPalette(palette) {
+  const safe = BG_PALETTES.includes(palette) ? palette : 'default';
+  document.documentElement.dataset.bg = safe;
+  document.querySelectorAll('.bg-swatch-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.bgChoice === safe ? 'true' : 'false');
+  });
+}
+
+function setBgPopoverOpen(open) {
+  const pop = document.getElementById('bgPalettePopover');
+  const btn = document.getElementById('btnBgPaletteToggle');
+  if (!pop || !btn) return;
+  pop.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function initTheme() {
   const saved = localStorage.getItem(STORAGE_KEYS.THEME);
   applyTheme(saved === 'dark');
+
+  const savedBg = localStorage.getItem(STORAGE_KEYS.BG_PALETTE) || 'default';
+  applyBgPalette(savedBg);
 
   document.getElementById('btnThemeToggle').addEventListener('click', () => {
     const nextDark = !document.documentElement.classList.contains('dark');
     localStorage.setItem(STORAGE_KEYS.THEME, nextDark ? 'dark' : 'light');
     applyTheme(nextDark);
   });
+
+  const bgWrap = document.getElementById('bgThemeWrap');
+  const bgBtn = document.getElementById('btnBgPaletteToggle');
+  const bgPop = document.getElementById('bgPalettePopover');
+  if (bgBtn && bgPop) {
+    bgBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = bgPop.classList.contains('hidden');
+      setBgPopoverOpen(willOpen);
+    });
+
+    bgPop.querySelectorAll('.bg-swatch-btn').forEach((sw) => {
+      sw.addEventListener('click', () => {
+        const nextBg = sw.dataset.bgChoice || 'default';
+        localStorage.setItem(STORAGE_KEYS.BG_PALETTE, nextBg);
+        applyBgPalette(nextBg);
+        setBgPopoverOpen(false);
+        const label = sw.querySelector('strong')?.textContent || nextBg;
+        showToast(`Đã đổi màu nền: ${label}`);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (bgWrap && !bgWrap.contains(e.target) && !bgPop.classList.contains('hidden')) {
+        setBgPopoverOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !bgPop.classList.contains('hidden')) {
+        setBgPopoverOpen(false);
+        bgBtn.focus();
+      }
+    });
+  }
 }
 
 function applyTheme(isDark) {

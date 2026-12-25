@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');}catch(e){}</script>
+  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');var bg=localStorage.getItem('decuong_bg_v1');if(bg&&['default','warm','sage','ocean'].indexOf(bg)!==-1)document.documentElement.dataset.bg=bg;}catch(e){}</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/styles.css">
@@ -52,6 +52,54 @@
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
         </button>
+
+        <!-- Background Color Palette Switcher (next to Day/Night toggle) -->
+        <div id="bgThemeWrap" class="relative">
+          <button type="button" id="btnBgPaletteToggle" class="btn-ui btn-quiet !min-h-[44px] !px-3 text-xs" aria-haspopup="true" aria-expanded="false" aria-controls="bgPalettePopover" aria-label="Chọn màu nền trang web">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+            </svg>
+            <span id="bgPaletteDot" class="bg-palette-dot" aria-hidden="true"></span>
+            <span class="hidden sm:inline">Nền</span>
+          </button>
+
+          <div id="bgPalettePopover" class="bg-palette-popover hidden" role="menu" aria-label="Bảng màu nền trang web">
+            <div class="text-[11px] font-semibold text-tertiary px-2 pb-1.5 border-b border-hairline mb-1.5">Chọn màu nền web</div>
+            <button type="button" class="bg-swatch-btn" data-bg-choice="default" aria-pressed="true" role="menuitemradio">
+              <span class="bg-swatch-preview bg-swatch-default" aria-hidden="true"></span>
+              <span class="flex-1 text-left">
+                <strong class="block text-xs leading-tight">Mặc định</strong>
+                <span class="block text-[11px] text-tertiary leading-tight">Trắng giấy / Đen tuyền</span>
+              </span>
+              <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" class="bg-swatch-btn" data-bg-choice="warm" aria-pressed="false" role="menuitemradio">
+              <span class="bg-swatch-preview bg-swatch-warm" aria-hidden="true"></span>
+              <span class="flex-1 text-left">
+                <strong class="block text-xs leading-tight">Giấy ấm</strong>
+                <span class="block text-[11px] text-tertiary leading-tight">Kem dịu / Nâu trầm</span>
+              </span>
+              <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" class="bg-swatch-btn" data-bg-choice="sage" aria-pressed="false" role="menuitemradio">
+              <span class="bg-swatch-preview bg-swatch-sage" aria-hidden="true"></span>
+              <span class="flex-1 text-left">
+                <strong class="block text-xs leading-tight">Xanh dịu</strong>
+                <span class="block text-[11px] text-tertiary leading-tight">Lá nhạt / Rừng đêm</span>
+              </span>
+              <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" class="bg-swatch-btn" data-bg-choice="ocean" aria-pressed="false" role="menuitemradio">
+              <span class="bg-swatch-preview bg-swatch-ocean" aria-hidden="true"></span>
+              <span class="flex-1 text-left">
+                <strong class="block text-xs leading-tight">Xanh đêm</strong>
+                <span class="block text-[11px] text-tertiary leading-tight">Xanh nhạt / Navy sâu</span>
+              </span>
+              <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+          </div>
+        </div>
 
         <!-- GUEST BUTTONS -->
         <div id="guestAuthActions" class="flex items-center gap-2">

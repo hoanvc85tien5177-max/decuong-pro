@@ -95,6 +95,169 @@ html.dark {
   --shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.09) inset, 0 20px 44px -14px rgba(0, 0, 0, 0.85);
 }
 
+/* Curated Background Color Palettes (Paired with Light & Dark Mode) */
+html[data-bg="warm"] {
+  --bg-canvas: #FBF7EF;
+  --bg-header: rgba(251, 247, 239, 0.88);
+  --bg-footer: rgba(242, 235, 222, 0.78);
+  --bg-surface: rgba(255, 252, 245, 0.96);
+  --bg-surface-solid: #FFFCF5;
+  --bg-subtle: #F2EBDE;
+  --bg-input: #FFFCF5;
+  --bg-player-stage: #F2EBDE;
+  --bg-player-loader: rgba(251, 247, 239, 0.96);
+  --border-subtle: #E5DAC6;
+  --border-strong: #C2B295;
+}
+html.dark[data-bg="warm"] {
+  --bg-canvas: #14110E;
+  --bg-header: rgba(20, 17, 14, 0.86);
+  --bg-footer: rgba(26, 22, 18, 0.82);
+  --bg-surface: rgba(28, 23, 19, 0.94);
+  --bg-surface-solid: #1C1713;
+  --bg-subtle: #251F19;
+  --bg-input: #171310;
+  --bg-player-stage: #14110E;
+  --bg-player-loader: rgba(20, 17, 14, 0.96);
+  --border-subtle: rgba(255, 235, 205, 0.11);
+  --border-strong: rgba(255, 235, 205, 0.24);
+}
+
+html[data-bg="sage"] {
+  --bg-canvas: #F2F7F4;
+  --bg-header: rgba(242, 247, 244, 0.88);
+  --bg-footer: rgba(229, 240, 233, 0.78);
+  --bg-surface: rgba(249, 252, 250, 0.96);
+  --bg-surface-solid: #F9FCFA;
+  --bg-subtle: #E5F0E9;
+  --bg-input: #F9FCFA;
+  --bg-player-stage: #E5F0E9;
+  --bg-player-loader: rgba(242, 247, 244, 0.96);
+  --border-subtle: #CFE0D6;
+  --border-strong: #96B5A4;
+}
+html.dark[data-bg="sage"] {
+  --bg-canvas: #0C1411;
+  --bg-header: rgba(12, 20, 17, 0.86);
+  --bg-footer: rgba(17, 28, 24, 0.82);
+  --bg-surface: rgba(17, 28, 24, 0.94);
+  --bg-surface-solid: #111C18;
+  --bg-subtle: #182621;
+  --bg-input: #0F1814;
+  --bg-player-stage: #0C1411;
+  --bg-player-loader: rgba(12, 20, 17, 0.96);
+  --border-subtle: rgba(167, 243, 208, 0.11);
+  --border-strong: rgba(167, 243, 208, 0.24);
+}
+
+html[data-bg="ocean"] {
+  --bg-canvas: #F2F6FA;
+  --bg-header: rgba(242, 246, 250, 0.88);
+  --bg-footer: rgba(229, 236, 245, 0.78);
+  --bg-surface: rgba(249, 251, 254, 0.96);
+  --bg-surface-solid: #F9FBFE;
+  --bg-subtle: #E5ECF5;
+  --bg-input: #F9FBFE;
+  --bg-player-stage: #E5ECF5;
+  --bg-player-loader: rgba(242, 246, 250, 0.96);
+  --border-subtle: #D0DBE8;
+  --border-strong: #94ADC9;
+}
+html.dark[data-bg="ocean"] {
+  --bg-canvas: #0B111B;
+  --bg-header: rgba(11, 17, 27, 0.86);
+  --bg-footer: rgba(15, 23, 38, 0.82);
+  --bg-surface: rgba(16, 24, 38, 0.94);
+  --bg-surface-solid: #101826;
+  --bg-subtle: #172235;
+  --bg-input: #0E1522;
+  --bg-player-stage: #0B111B;
+  --bg-player-loader: rgba(11, 17, 27, 0.96);
+  --border-subtle: rgba(186, 214, 255, 0.11);
+  --border-strong: rgba(186, 214, 255, 0.24);
+}
+
+/* Background Palette Popover & Swatches */
+.bg-palette-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(9, 9, 11, 0.22);
+  background-color: var(--bg-canvas);
+  flex-shrink: 0;
+}
+html.dark .bg-palette-dot {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.bg-palette-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 232px;
+  padding: 10px;
+  border-radius: 16px;
+  background-color: var(--bg-surface-solid);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-hover);
+  z-index: 50;
+}
+.bg-palette-popover.hidden {
+  display: none !important;
+}
+
+.bg-swatch-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.bg-swatch-btn:hover {
+  background-color: var(--bg-subtle);
+}
+.bg-swatch-btn[aria-pressed="true"] {
+  background-color: var(--bg-subtle);
+  border-color: var(--color-amber-bright);
+}
+.bg-swatch-btn .swatch-check {
+  opacity: 0;
+  color: var(--color-amber);
+}
+.bg-swatch-btn[aria-pressed="true"] .swatch-check {
+  opacity: 1;
+}
+
+.bg-swatch-preview {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid rgba(9, 9, 11, 0.16);
+  flex-shrink: 0;
+}
+html.dark .bg-swatch-preview {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.bg-swatch-default {
+  background: linear-gradient(135deg, #FAFAFA 50%, #09090B 50%);
+}
+.bg-swatch-warm {
+  background: linear-gradient(135deg, #FBF7EF 50%, #14110E 50%);
+}
+.bg-swatch-sage {
+  background: linear-gradient(135deg, #F2F7F4 50%, #0C1411 50%);
+}
+.bg-swatch-ocean {
+  background: linear-gradient(135deg, #F2F6FA 50%, #0B111B 50%);
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -124,6 +287,36 @@ html.dark body {
   background-image:
     radial-gradient(ellipse 70% 38% at 50% 0%, rgba(245, 158, 11, 0.10) 0%, transparent 70%),
     radial-gradient(at 88% 8%, rgba(255, 255, 255, 0.04) 0px, transparent 42%);
+}
+html[data-bg="warm"] body {
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(180, 83, 9, 0.085) 0%, transparent 72%),
+    radial-gradient(at 90% 10%, rgba(217, 119, 6, 0.05) 0px, transparent 48%);
+}
+html.dark[data-bg="warm"] body {
+  background-image:
+    radial-gradient(ellipse 72% 40% at 50% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 70%),
+    radial-gradient(at 88% 8%, rgba(217, 119, 6, 0.06) 0px, transparent 44%);
+}
+html[data-bg="sage"] body {
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(5, 150, 105, 0.075) 0%, transparent 72%),
+    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.04) 0px, transparent 48%);
+}
+html.dark[data-bg="sage"] body {
+  background-image:
+    radial-gradient(ellipse 72% 40% at 50% 0%, rgba(16, 185, 129, 0.11) 0%, transparent 70%),
+    radial-gradient(at 88% 8%, rgba(52, 211, 153, 0.05) 0px, transparent 44%);
+}
+html[data-bg="ocean"] body {
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(37, 99, 235, 0.07) 0%, transparent 72%),
+    radial-gradient(at 90% 10%, rgba(59, 130, 246, 0.04) 0px, transparent 48%);
+}
+html.dark[data-bg="ocean"] body {
+  background-image:
+    radial-gradient(ellipse 72% 40% at 50% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 70%),
+    radial-gradient(at 88% 8%, rgba(96, 165, 250, 0.05) 0px, transparent 44%);
 }
 
 /* Theme-Aware Layout Chrome */
