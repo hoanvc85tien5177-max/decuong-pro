@@ -1425,9 +1425,19 @@ export function createStore(dataDir, options = {}) {
       });
     },
 
+    async getEffectiveGeminiApiKey() {
+      const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+      if (envKey) return envKey;
+      const db = await readDb();
+      return String(db.settings.geminiApiKey || '').trim();
+    },
+
     async getPublicSettings() {
       const db = await readDb();
-      const { adminPassword, hmacSecret, ...publicSettings } = db.settings;
+      const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+      const savedKey = String(db.settings.geminiApiKey || '').trim();
+      const { adminPassword, hmacSecret, geminiApiKey, ...publicSettings } = db.settings;
+      publicSettings.geminiEnabled = Boolean(envKey || savedKey);
       return publicSettings;
     },
 
@@ -1443,7 +1453,11 @@ export function createStore(dataDir, options = {}) {
       const studentUsers = sanitizedUsers.filter((u) => u.role !== 'admin');
       const subscribedUsers = studentUsers.filter((u) => u.activeSubscriptions.length > 0).length;
       const lockedUsersCount = studentUsers.filter((u) => u.locked).length;
-      const { hmacSecret, adminPassword, ...safeSettings } = db.settings;
+      const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+      const savedKey = String(db.settings.geminiApiKey || '').trim();
+      const { hmacSecret, adminPassword, geminiApiKey, ...safeSettings } = db.settings;
+      safeSettings.geminiConfigured = Boolean(envKey || savedKey);
+      safeSettings.geminiKeySource = envKey ? 'env' : savedKey ? 'settings' : 'none';
 
       return {
         stats: {
@@ -1489,7 +1503,8 @@ export function createStore(dataDir, options = {}) {
           'zaloPhone',
           'zaloUrl',
           'messengerUrl',
-          'adminPassword'
+          'adminPassword',
+          'geminiApiKey'
         ];
         for (const key of allowed) {
           if (patch[key] !== undefined) {
@@ -1497,6 +1512,13 @@ export function createStore(dataDir, options = {}) {
               db.settings[key] = Math.max(1, Math.round(Number(patch[key])));
             } else if (key === 'autoLockOnShare') {
               db.settings[key] = Boolean(patch[key]);
+            } else if (key === 'geminiApiKey') {
+              const trimmed = String(patch[key] || '').trim();
+              if (trimmed === '__CLEAR__') {
+                delete db.settings.geminiApiKey;
+              } else if (trimmed.length > 0) {
+                db.settings.geminiApiKey = trimmed;
+              }
             } else if (key === 'adminPassword') {
               const trimmed = String(patch[key]).trim();
               if (trimmed.length >= 4) {
@@ -1512,7 +1534,11 @@ export function createStore(dataDir, options = {}) {
           }
         }
         await writeDb(db);
-        const { hmacSecret, adminPassword, ...safeSettings } = db.settings;
+        const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+        const savedKey = String(db.settings.geminiApiKey || '').trim();
+        const { hmacSecret, adminPassword, geminiApiKey, ...safeSettings } = db.settings;
+        safeSettings.geminiConfigured = Boolean(envKey || savedKey);
+        safeSettings.geminiKeySource = envKey ? 'env' : savedKey ? 'settings' : 'none';
         return safeSettings;
       });
     },

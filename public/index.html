@@ -615,6 +615,10 @@
           <button type="button" id="btnPlayerSubscribe" class="btn-ui btn-harmonious !min-h-[40px] !px-3.5 text-xs hidden">
             <span id="btnPlayerSubscribeText">Mua Gói 2 Tháng để mở toàn bộ</span>
           </button>
+          <button type="button" id="btnToggleAiTutor" class="btn-ui btn-ai-trigger !min-h-[40px] !px-3.5 text-xs" aria-expanded="false" aria-controls="aiTutorPanel">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+            <span>Hỏi Gemini</span>
+          </button>
           <button type="button" id="btnPlayerFullscreen" class="btn-ui btn-quiet !min-h-[40px] !px-3.5 text-xs" aria-pressed="false">
             <svg id="iconPlayerExpand" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
             <svg id="iconPlayerShrink" class="w-4 h-4 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
@@ -625,12 +629,51 @@
           </button>
         </div>
       </div>
-      <div class="flex-1 relative player-stage">
-        <div id="iframeLoader" class="player-loader absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 transition-opacity duration-200">
-          <svg class="w-7 h-7 text-amber-700 dark:text-amber-400 icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-          <span class="text-xs font-semibold text-secondary">Đang tải giao diện đề tương tác...</span>
+      <div class="flex-1 min-h-0 flex relative player-stage">
+        <div class="flex-1 min-w-0 relative">
+          <div id="iframeLoader" class="player-loader absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 transition-opacity duration-200">
+            <svg class="w-7 h-7 text-amber-700 dark:text-amber-400 icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            <span class="text-xs font-semibold text-secondary">Đang tải giao diện đề tương tác...</span>
+          </div>
+          <iframe id="quizIframe" title="Khung làm bài tương tác trực tuyến" class="w-full h-full border-0" sandbox="allow-scripts allow-modals allow-same-origin"></iframe>
         </div>
-        <iframe id="quizIframe" title="Khung làm bài tương tác trực tuyến" class="w-full h-full border-0" sandbox="allow-scripts allow-modals allow-same-origin"></iframe>
+
+        <aside id="aiTutorPanel" class="ai-tutor-panel hidden" aria-label="Trợ lý giải thích bài Gemini">
+          <div class="ai-tutor-header">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="ai-spark-badge" aria-hidden="true">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold leading-tight truncate">Trợ lý Gemini</div>
+                <div class="text-[11px] font-medium text-tertiary leading-tight">Không cần đăng nhập Google</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" id="btnAiClear" class="btn-ui btn-quiet !min-h-[34px] !px-2.5 !text-[11px]" title="Bắt đầu cuộc trò chuyện mới">Làm mới</button>
+              <button type="button" id="btnAiClose" class="btn-ui btn-quiet !min-h-[34px] !px-2.5 !text-[11px]" aria-label="Ẩn bảng trợ lý Gemini">Ẩn</button>
+            </div>
+          </div>
+
+          <div class="ai-chips-row">
+            <button type="button" class="ai-chip" data-prompt="Hãy giải thích chi tiết câu hỏi sau và lý do vì sao các phương án khác sai: ">Giải thích chi tiết</button>
+            <button type="button" class="ai-chip" data-prompt="Mình nghi câu hỏi hoặc đáp án này trong đề bị sai. Hãy kiểm tra kỹ và sửa lại giúp mình: ">Kiểm tra đáp án sai</button>
+            <button type="button" class="ai-chip" data-prompt="Cho mình một ví dụ thực tế ngắn gọn dễ nhớ về kiến thức của câu hỏi này: ">Cho ví dụ dễ nhớ</button>
+          </div>
+
+          <div id="aiMessages" class="ai-messages" role="log" aria-live="polite" aria-label="Nội dung trao đổi với trợ lý Gemini"></div>
+
+          <form id="aiChatForm" class="ai-chat-form" novalidate>
+            <label for="aiQuestionInput" class="sr-only">Dán câu hỏi hoặc đáp án cần Gemini giải thích</label>
+            <textarea id="aiQuestionInput" rows="2" maxlength="2000" class="input-ui ai-textarea" placeholder="Dán câu hỏi / đáp án cần giải thích hoặc kiểm tra sai... (Enter để gửi)"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] text-tertiary">Shift + Enter xuống dòng</span>
+              <button type="submit" id="btnAiSend" class="btn-ui btn-harmonious !min-h-[38px] !px-4 text-xs">
+                <span>Gửi</span>
+              </button>
+            </div>
+          </form>
+        </aside>
       </div>
     </div>
   </div>
@@ -915,6 +958,28 @@
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div class="pt-3 border-t border-hairline space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="setGeminiApiKey" class="block text-xs font-semibold text-secondary">
+                  Khóa API Trợ lý Gemini (học sinh hỏi ngay trong đề, không cần đăng nhập Google)
+                </label>
+                <span id="admGeminiStatus" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-stone">Chưa gắn key</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <div class="password-field-wrap flex-1">
+                  <input id="setGeminiApiKey" type="password" autocomplete="off" class="input-ui font-mono-num text-xs" placeholder="Dán GEMINI_API_KEY miễn phí (để trống nếu giữ nguyên)">
+                  <button type="button" class="btn-pw-toggle" data-target="setGeminiApiKey" aria-label="Hiện API key Gemini" aria-pressed="false">
+                    <svg class="w-4 h-4 icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="w-4 h-4 icon-eye-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                  </button>
+                </div>
+                <button type="button" id="btnClearGeminiKey" class="btn-ui btn-quiet !px-3.5 text-xs hidden shrink-0">Gỡ key</button>
+              </div>
+              <p class="text-[11px] text-tertiary leading-relaxed">
+                Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-amber-700 dark:text-amber-400">aistudio.google.com/apikey</a>. Key chỉ lưu bí mật trên máy chủ (hoặc đặt biến <code>GEMINI_API_KEY</code> trên Render), học sinh không nhìn thấy key và không cần đăng nhập tài khoản Gemini.
+              </p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

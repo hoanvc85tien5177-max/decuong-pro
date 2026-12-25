@@ -43,6 +43,10 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(html, /id="admCodesList"/, 'Admin Studio must list and manage created activation codes');
     assert.match(html, /id="editUserModal"/, 'Admin Studio must include modal to edit user username/password');
     assert.match(html, /id="editUserForm"/, 'Admin Studio must include edit user credentials form');
+    assert.match(html, /id="btnToggleAiTutor"/, 'Player modal must include button to open built-in Gemini tutor');
+    assert.match(html, /id="aiTutorPanel"/, 'Player modal must include built-in Gemini tutor side drawer');
+    assert.match(html, /id="aiChatForm"/, 'Gemini tutor drawer must include chat question form');
+    assert.match(html, /id="setGeminiApiKey"/, 'Admin Studio settings must include GEMINI_API_KEY field');
     assert.match(html, /btn-pw-toggle/, 'Must include password visibility toggle buttons');
     assert.match(html, /rel="icon"/, 'Must include SVG brand favicon');
     assert.match(html, /darkMode\s*:\s*['"]class['"]/, 'Tailwind CDN must use darkMode: class so toggle updates all dark:* utilities');
@@ -80,6 +84,7 @@ test('Harmonious storefront renders User/Admin account auth modal, 15k & 30k 2-m
     assert.match(jsText, /\/api\/auth\/login/);
     assert.match(jsText, /\/api\/auth\/register/);
     assert.match(jsText, /\/api\/admin\/users\//);
+    assert.match(jsText, /\/api\/ai\/explain/, 'app.js must call /api/ai/explain for built-in Gemini tutor');
     assert.match(jsText, /DECUONG_PLAYER_READY/, 'app.js must listen for instant player DOM-ready handshake');
     assert.doesNotMatch(jsText, /\/download\?token=|Tải \.HTML|btnPlayerDownload/, 'app.js must have zero HTML file download links or buttons');
 

@@ -35,6 +35,10 @@ const state = {
   pendingCheckout: null,
   activePlayerDeck: null,
   playerFullscreen: false,
+  aiDrawerOpen: false,
+  aiHistory: [],
+  aiDeckId: null,
+  aiBusy: false,
   studyHeartbeatTimer: null,
   stagedFiles: [],
   adminDashboard: null
@@ -804,6 +808,128 @@ function hidePlayerLoader() {
   if (loader) loader.classList.add('hidden');
 }
 
+// --- BUILT-IN GEMINI AI TUTOR (NO GOOGLE LOGIN REQUIRED FOR STUDENTS) ---
+function formatAiMarkdownSafe(rawText = '') {
+  let safe = escapeHtml(String(rawText || ''));
+  safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  safe = safe.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  safe = safe.replace(/\n/g, '<br>');
+  return safe;
+}
+
+function setAiDrawerOpen(open) {
+  state.aiDrawerOpen = Boolean(open);
+  const panel = document.getElementById('aiTutorPanel');
+  const toggleBtn = document.getElementById('btnToggleAiTutor');
+  if (panel) panel.classList.toggle('hidden', !state.aiDrawerOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', state.aiDrawerOpen ? 'true' : 'false');
+  if (state.aiDrawerOpen) {
+    renderAiMessages();
+    requestAnimationFrame(() => document.getElementById('aiQuestionInput')?.focus());
+  }
+}
+
+function resetAiChatForDeck(deck) {
+  state.aiDeckId = deck?.id || null;
+  state.aiHistory = [];
+  state.aiBusy = false;
+  renderAiMessages();
+}
+
+function renderAiMessages() {
+  const wrap = document.getElementById('aiMessages');
+  if (!wrap) return;
+
+  const deck = state.activePlayerDeck;
+  const keyMissing = state.settings && state.settings.geminiEnabled === false;
+  const welcomeHtml = `
+    <div class="ai-msg ai-msg-bot">
+      <strong>Chào bạn!</strong> Mình là trợ lý <strong>Gemini</strong> tích hợp sẵn ngay cạnh đề${deck ? ` <em>${escapeHtml(deck.title)}</em>` : ''} — bạn <strong>không cần đăng nhập Google</strong> để hỏi.
+      <br><br>
+      Hãy copy/dán câu hỏi khó hoặc đáp án bạn nghi bị sai vào ô bên dưới, mình sẽ giải thích kỹ từng bước và gợi ý cách sửa nhé.
+    </div>
+    ${
+      keyMissing
+        ? `<div class="ai-msg ai-msg-error"><strong>Chưa kích hoạt key:</strong> Chủ web hãy vào <strong>Quản trị Admin → Tab 5. Cài Đặt</strong> dán <code>GEMINI_API_KEY</code> miễn phí (hoặc thêm biến môi trường trên Render) để bắt đầu trả lời tự động.</div>`
+        : ''
+    }`;
+
+  const historyHtml = state.aiHistory
+    .map((m) => {
+      if (m.role === 'user') {
+        return `<div class="ai-msg ai-msg-user">${escapeHtml(m.text).replace(/\n/g, '<br>')}</div>`;
+      }
+      if (m.role === 'error') {
+        return `<div class="ai-msg ai-msg-error">${escapeHtml(m.text)}</div>`;
+      }
+      return `<div class="ai-msg ai-msg-bot">${formatAiMarkdownSafe(m.text)}</div>`;
+    })
+    .join('');
+
+  const busyHtml = state.aiBusy
+    ? `<div class="ai-msg ai-msg-bot flex items-center gap-2 text-secondary">${SPINNER_SVG}<span>Gemini đang phân tích câu hỏi...</span></div>`
+    : '';
+
+  wrap.innerHTML = welcomeHtml + historyHtml + busyHtml;
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+async function sendAiQuestion(rawText) {
+  const question = String(rawText || '').trim();
+  if (state.aiBusy) return;
+  if (question.length < 2) {
+    showToast('Vui lòng nhập hoặc dán câu hỏi cần giải thích');
+    document.getElementById('aiQuestionInput')?.focus();
+    return;
+  }
+
+  const inputEl = document.getElementById('aiQuestionInput');
+  const sendBtn = document.getElementById('btnAiSend');
+  const deck = state.activePlayerDeck;
+  const priorHistory = state.aiHistory
+    .filter((m) => m.role === 'user' || m.role === 'model')
+    .slice(-6)
+    .map((m) => ({ role: m.role, text: m.text }));
+
+  state.aiHistory.push({ role: 'user', text: question });
+  state.aiBusy = true;
+  if (inputEl) inputEl.value = '';
+  if (sendBtn) sendBtn.disabled = true;
+  renderAiMessages();
+
+  try {
+    const res = await fetch('/api/ai/explain', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question,
+        deckTitle: deck?.title || '',
+        subject: deck?.subject || '',
+        grade: deck?.grade || '',
+        history: priorHistory
+      })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) {
+      state.aiHistory.push({
+        role: 'error',
+        text: out.error || 'Trợ lý Gemini tạm chưa trả lời được. Vui lòng thử lại sau.'
+      });
+    } else {
+      state.aiHistory.push({ role: 'model', text: out.answer });
+    }
+  } catch {
+    state.aiHistory.push({
+      role: 'error',
+      text: 'Kết nối mạng tạm gián đoạn khi hỏi Gemini. Vui lòng thử gửi lại.'
+    });
+  } finally {
+    state.aiBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
+    renderAiMessages();
+  }
+}
+
 function mountQuizHtmlIntoIframe(iframe, html) {
   requestAnimationFrame(() => {
     if (!state.activePlayerDeck) return;
@@ -821,6 +947,9 @@ async function openPlayerModal(deck) {
   }
 
   state.activePlayerDeck = deck;
+  if (state.aiDeckId !== deck.id) {
+    resetAiChatForDeck(deck);
+  }
   const unlocked = canCurrentUserAccessDeck(deck);
   const badge = document.getElementById('playerModeBadge');
   const title = document.getElementById('playerModalTitle');
@@ -925,6 +1054,9 @@ function closePlayerModal() {
   }
   stopStudyHeartbeat();
   state.activePlayerDeck = null;
+  if (state.aiDrawerOpen) {
+    setAiDrawerOpen(false);
+  }
   if (state.playerFullscreen) {
     setPlayerFullscreen(false);
   }
@@ -1488,6 +1620,26 @@ function renderAdminDashboard() {
   document.getElementById('setShopName').value = s.shopName || 'ĐềCươngPro';
   document.getElementById('setShopTagline').value = s.shopTagline || '';
   document.getElementById('setAdminPassword').value = '';
+
+  const geminiInput = document.getElementById('setGeminiApiKey');
+  const geminiStatus = document.getElementById('admGeminiStatus');
+  const btnClearGemini = document.getElementById('btnClearGeminiKey');
+  if (geminiInput) geminiInput.value = '';
+  if (geminiStatus) {
+    if (s.geminiKeySource === 'env') {
+      geminiStatus.textContent = 'Đang dùng biến GEMINI_API_KEY (Render/Env)';
+      geminiStatus.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-jade';
+    } else if (s.geminiConfigured) {
+      geminiStatus.textContent = 'Đã gắn key (Lưu trong DB)';
+      geminiStatus.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-jade';
+    } else {
+      geminiStatus.textContent = 'Chưa gắn key';
+      geminiStatus.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-stone';
+    }
+  }
+  if (btnClearGemini) {
+    btnClearGemini.classList.toggle('hidden', s.geminiKeySource !== 'settings');
+  }
 }
 
 // --- HTML UPLOAD AUTO-ANALYZE ---
@@ -1844,6 +1996,34 @@ function bindEvents() {
   document.getElementById('btnPlayerFullscreen').addEventListener('click', () => {
     setPlayerFullscreen(!state.playerFullscreen);
   });
+  document.getElementById('btnToggleAiTutor').addEventListener('click', () => {
+    setAiDrawerOpen(!state.aiDrawerOpen);
+  });
+  document.getElementById('btnAiClose').addEventListener('click', () => {
+    setAiDrawerOpen(false);
+  });
+  document.getElementById('btnAiClear').addEventListener('click', () => {
+    resetAiChatForDeck(state.activePlayerDeck);
+  });
+  document.querySelectorAll('.ai-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const inp = document.getElementById('aiQuestionInput');
+      if (!inp) return;
+      inp.value = chip.dataset.prompt || '';
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    });
+  });
+  document.getElementById('aiQuestionInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendAiQuestion(e.currentTarget.value);
+    }
+  });
+  document.getElementById('aiChatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendAiQuestion(document.getElementById('aiQuestionInput').value);
+  });
   document.getElementById('btnPlayerSubscribe').addEventListener('click', () => {
     const deck = state.activePlayerDeck;
     closePlayerModal();
@@ -2092,10 +2272,28 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('btnClearGeminiKey').addEventListener('click', async () => {
+    const confirmed = await askConfirm({
+      title: 'Gỡ khóa API Gemini?',
+      description: 'Trợ lý Gemini trong đề sẽ tạm ngừng trả lời cho đến khi bạn gắn lại key mới.',
+      confirmLabel: 'Gỡ key'
+    });
+    if (!confirmed) return;
+    const res = await adminFetch('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ geminiApiKey: '__CLEAR__' })
+    });
+    if (res.ok) {
+      showToast('Đã gỡ GEMINI_API_KEY khỏi cấu hình');
+      await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
+    }
+  });
+
   document.getElementById('adminSettingsForm').addEventListener('submit', (e) => {
     e.preventDefault();
     withBusyButton(document.getElementById('btnSaveSettings'), 'Đang lưu...', async () => {
       const newPass = document.getElementById('setAdminPassword').value.trim();
+      const newGeminiKey = document.getElementById('setGeminiApiKey').value.trim();
       const zaloPhone = document.getElementById('setZaloPhone').value.trim();
       const payload = {
         bankName: document.getElementById('setBankName').value,
@@ -2111,6 +2309,7 @@ function bindEvents() {
       };
       if (stagedCustomQrDataUrl) payload.qrImageUrl = stagedCustomQrDataUrl;
       if (newPass.length >= 4) payload.adminPassword = newPass;
+      if (newGeminiKey) payload.geminiApiKey = newGeminiKey;
 
       const res = await adminFetch('/api/admin/settings', {
         method: 'PUT',
@@ -2119,6 +2318,7 @@ function bindEvents() {
       const out = await res.json();
       if (out.ok) {
         document.getElementById('setAdminPassword').value = '';
+        document.getElementById('setGeminiApiKey').value = '';
         showToast('Đã lưu cấu hình hệ thống & tài khoản Admin');
         await Promise.all([refreshAdminDashboard(), loadBootstrap()]);
       }
