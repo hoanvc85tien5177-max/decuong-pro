@@ -1041,23 +1041,31 @@ html.dark .modal-layer {
 
 /* Built-in Gemini AI Tutor Drawer */
 .btn-ai-trigger {
-  background-color: var(--bg-tint-sky);
-  color: #223854;
-  border: 1px solid rgba(154, 163, 176, 0.58);
+  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 14px -3px rgba(79, 70, 229, 0.45);
+  transition: transform 150ms ease, box-shadow 180ms ease, filter 150ms ease;
 }
 .btn-ai-trigger:hover:not(:disabled),
 .btn-ai-trigger[aria-expanded="true"] {
-  background: var(--grad-harmonious);
+  background: linear-gradient(135deg, #1D4ED8 0%, #4338CA 55%, #6D28D9 100%);
   color: #FFFFFF;
-  border-color: transparent;
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -4px rgba(79, 70, 229, 0.62);
 }
 html.dark .btn-ai-trigger {
-  color: #CBD5E1;
-  border-color: rgba(154, 163, 176, 0.44);
+  background: linear-gradient(135deg, #3B82F6 0%, #6366F1 55%, #8B5CF6 100%);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 18px -4px rgba(99, 102, 241, 0.58);
 }
 html.dark .btn-ai-trigger:hover:not(:disabled),
 html.dark .btn-ai-trigger[aria-expanded="true"] {
-  color: #162436;
+  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%);
+  color: #FFFFFF;
+  box-shadow: 0 0 24px -3px rgba(139, 92, 246, 0.72);
 }
 
 .ai-tutor-panel {
@@ -1102,13 +1110,14 @@ html.dark .btn-ai-trigger[aria-expanded="true"] {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: var(--bg-tint-sky);
-  color: #223854;
-  border: 1px solid rgba(154, 163, 176, 0.45);
+  background: linear-gradient(135deg, #2563EB 0%, #6366F1 55%, #8B5CF6 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 12px -3px rgba(99, 102, 241, 0.52);
 }
 html.dark .ai-spark-badge {
-  color: #CBD5E1;
-  border-color: rgba(154, 163, 176, 0.40);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .ai-chips-row {
