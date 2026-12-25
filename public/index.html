@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');var bg=localStorage.getItem('decuong_bg_v1');if(bg&&['default','warm','sage','ocean'].indexOf(bg)!==-1)document.documentElement.dataset.bg=bg;var pt=localStorage.getItem('decuong_pattern_v1');document.documentElement.dataset.pattern=(pt&&['fade','keep','off'].indexOf(pt)!==-1)?pt:'fade';}catch(e){}</script>
+  <script>try{if(localStorage.getItem('decuong_theme_v3')==='dark')document.documentElement.classList.add('dark');var bg=localStorage.getItem('decuong_bg_v1');if(bg&&['default','warm','sage','ocean'].indexOf(bg)!==-1)document.documentElement.dataset.bg=bg;}catch(e){}</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/styles.css">
@@ -118,15 +118,6 @@
               </span>
               <svg class="w-4 h-4 swatch-check shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
             </button>
-
-            <div class="pt-2 mt-2 border-t border-hairline">
-              <div class="text-[11px] font-semibold text-tertiary px-2 pb-1.5">Hoa văn nền khi mở web</div>
-              <div class="grid grid-cols-3 gap-1" role="group" aria-label="Chế độ hoa văn nền">
-                <button type="button" class="bg-pattern-btn" data-pattern-choice="fade" aria-pressed="true" title="Hiện khi mở web rồi mờ dần">Hiện rồi ẩn</button>
-                <button type="button" class="bg-pattern-btn" data-pattern-choice="keep" aria-pressed="false" title="Giữ hoa văn dịu nhẹ ở nền">Để im</button>
-                <button type="button" class="bg-pattern-btn" data-pattern-choice="off" aria-pressed="false" title="Tắt hoàn toàn hoa văn">Tắt</button>
-              </div>
-            </div>
           </div>
         </div>
 

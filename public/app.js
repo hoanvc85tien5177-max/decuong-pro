@@ -4,7 +4,6 @@
 const STORAGE_KEYS = {
   THEME: 'decuong_theme_v3',
   BG_PALETTE: 'decuong_bg_v1',
-  BG_PATTERN: 'decuong_pattern_v1',
   AUTH_TOKEN: 'decuong_auth_token_v3',
   DEVICE_ID: 'decuong_device_id_v1'
 };
@@ -359,7 +358,6 @@ function getSubjectBadgeClass() {
 
 // --- THEME & BACKGROUND PALETTE ---
 const BG_PALETTES = ['default', 'warm', 'sage', 'ocean'];
-const BG_PATTERN_MODES = ['fade', 'keep', 'off'];
 
 function applyBgPalette(palette) {
   const safe = BG_PALETTES.includes(palette) ? palette : 'default';
@@ -367,22 +365,6 @@ function applyBgPalette(palette) {
   document.querySelectorAll('.bg-swatch-btn').forEach((btn) => {
     btn.setAttribute('aria-pressed', btn.dataset.bgChoice === safe ? 'true' : 'false');
   });
-}
-
-function applyBgPattern(mode, { replay = false } = {}) {
-  const safe = BG_PATTERN_MODES.includes(mode) ? mode : 'fade';
-  document.documentElement.dataset.pattern = safe;
-  document.querySelectorAll('.bg-pattern-btn').forEach((btn) => {
-    btn.setAttribute('aria-pressed', btn.dataset.patternChoice === safe ? 'true' : 'false');
-  });
-  if (replay && safe === 'fade') {
-    const layer = document.getElementById('bgPatternLayer');
-    if (layer) {
-      layer.style.animation = 'none';
-      void layer.offsetWidth;
-      layer.style.animation = '';
-    }
-  }
 }
 
 function setBgPopoverOpen(open) {
@@ -399,9 +381,6 @@ function initTheme() {
 
   const savedBg = localStorage.getItem(STORAGE_KEYS.BG_PALETTE) || 'default';
   applyBgPalette(savedBg);
-
-  const savedPattern = localStorage.getItem(STORAGE_KEYS.BG_PATTERN) || 'fade';
-  applyBgPattern(savedPattern);
 
   document.getElementById('btnThemeToggle').addEventListener('click', () => {
     const nextDark = !document.documentElement.classList.contains('dark');
@@ -427,20 +406,6 @@ function initTheme() {
         setBgPopoverOpen(false);
         const label = sw.querySelector('strong')?.textContent || nextBg;
         showToast(`Đã đổi màu nền: ${label}`);
-      });
-    });
-
-    bgPop.querySelectorAll('.bg-pattern-btn').forEach((pb) => {
-      pb.addEventListener('click', () => {
-        const nextMode = pb.dataset.patternChoice || 'fade';
-        localStorage.setItem(STORAGE_KEYS.BG_PATTERN, nextMode);
-        applyBgPattern(nextMode, { replay: nextMode === 'fade' });
-        const msgMap = {
-          fade: 'Hoa văn: Hiện khi mở web rồi mờ dần',
-          keep: 'Hoa văn: Luôn giữ dịu nhẹ ở nền',
-          off: 'Đã tắt hoa văn nền'
-        };
-        showToast(msgMap[nextMode] || 'Đã cập nhật hoa văn nền');
       });
     });
 

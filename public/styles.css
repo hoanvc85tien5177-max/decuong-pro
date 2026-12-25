@@ -284,77 +284,18 @@ html.dark[data-bg="ocean"] {
   z-index: 0;
   pointer-events: none;
   color: var(--pattern-color);
-  opacity: 0;
+  opacity: 0.28;
   -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 35%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.38) 65%, transparent 100%);
   mask-image: radial-gradient(ellipse 88% 82% at 50% 35%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.38) 65%, transparent 100%);
-  will-change: opacity, transform;
 }
-
-@keyframes bgPatternFade {
-  0% {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-  20% {
-    opacity: 0.42;
-    transform: scale(1);
-  }
-  62% {
-    opacity: 0.38;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.995);
-  }
-}
-
-html[data-pattern="fade"] .bg-pattern-layer {
-  animation: bgPatternFade 4.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-html[data-pattern="keep"] .bg-pattern-layer {
-  opacity: 0.28;
-  transition: opacity 320ms ease;
-}
-html.dark[data-pattern="keep"] .bg-pattern-layer {
+html.dark .bg-pattern-layer {
   opacity: 0.24;
-}
-html[data-pattern="off"] .bg-pattern-layer {
-  opacity: 0;
-  display: none;
 }
 
 main,
 footer {
   position: relative;
   z-index: 1;
-}
-
-.bg-pattern-btn {
-  min-height: 36px;
-  padding: 5px 6px;
-  border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 0.7rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 140ms ease;
-}
-.bg-pattern-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-.bg-pattern-btn[aria-pressed="true"] {
-  background-color: #18181B;
-  border-color: #18181B;
-  color: #FAFAFA;
-}
-html.dark .bg-pattern-btn[aria-pressed="true"] {
-  background-color: #FAFAFA;
-  border-color: #FAFAFA;
-  color: #09090B;
 }
 
 * {
